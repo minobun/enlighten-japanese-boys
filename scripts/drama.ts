@@ -105,7 +105,7 @@ const render = (drama: Drama): void => {
 const main = async () => {
   const id = process.argv[2];
   if (!id) {
-    console.error("使い方: pnpm drama <id> [--no-render]  例: pnpm drama ep12");
+    console.error("使い方: pnpm drama <id> [--no-render]  例: pnpm drama ep12(content/private/ に置いた JSON の id)");
     process.exit(1);
   }
   const drama = loadDrama(JSON.parse(readFileSync(findContentFile(id), "utf-8")));

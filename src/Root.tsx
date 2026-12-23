@@ -1,7 +1,7 @@
 import { Composition, Still } from "remotion";
 import { z } from "zod";
 import ep01Raw from "../content/ep01-appearance-part1.json";
-import ep12Raw from "../content/ep12-goukon-drama.json";
+import dramaDummyRaw from "../tests/fixtures/drama-dummy.json";
 import { Drama } from "./drama/Drama";
 import { calculateDramaMetadata } from "./drama/metadata";
 import { dramaSchema, loadDrama } from "./drama/schema";
@@ -21,9 +21,9 @@ type CompositionProps = z.infer<typeof compositionSchema>;
 
 const ep01 = loadEpisode(ep01Raw);
 
-// 劇フォーマット(docs/spec.md §15)。Studio の既定は ep12(合コンの話)
+// 劇フォーマット(docs/spec.md §15)。実話の台本はコミットしないので、Studio の既定はテスト用ダミー
 const dramaCompositionSchema = dramaSchema.and(z.object({ debugSafeArea: z.boolean() }));
-const ep12 = loadDrama(ep12Raw);
+const dramaDummy = loadDrama(dramaDummyRaw);
 
 const defaultProps: CompositionProps = {
   ...ep01,
@@ -52,7 +52,7 @@ export const RemotionRoot: React.FC = () => {
         width={1080}
         height={1920}
         schema={dramaCompositionSchema}
-        defaultProps={{ ...ep12, debugSafeArea: false }}
+        defaultProps={{ ...dramaDummy, debugSafeArea: false }}
         calculateMetadata={calculateDramaMetadata}
       />
       {/* docs/spec.md §13 / Issue #15: サムネイルを <Still> として動画と同時生成する */}

@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { bubbleTails, dramaSchema, isDramaContent, type Drama } from "../src/drama/schema";
 
 // 劇フォーマットの検証(docs/spec.md §15)。pnpm check:drama
-// - content/ の劇 JSON と tests/fixtures/ のテスト用 JSON がスキーマを通るか
+// - content/ と content/private/ の劇 JSON と tests/fixtures/ のテスト用 JSON がスキーマを通るか
 // - 吹き出しの尾が発言者を指すか(舞台にいない人の発言を、舞台の誰かの吹き出しとして描かないか)
 // tests/fixtures/ はテスト専用のダミー。実話ではないので動画にしない
 
@@ -19,6 +19,9 @@ const ok = (label: string, cond: boolean) => {
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf-8"));
 const files = [
   ...readdirSync(join(ROOT_DIR, "content")).map((f) => join(ROOT_DIR, "content", f)),
+  ...(existsSync(join(ROOT_DIR, "content", "private"))
+    ? readdirSync(join(ROOT_DIR, "content", "private")).map((f) => join(ROOT_DIR, "content", "private", f))
+    : []),
   ...readdirSync(join(ROOT_DIR, "tests", "fixtures")).map((f) => join(ROOT_DIR, "tests", "fixtures", f)),
 ].filter((f) => f.endsWith(".json"));
 

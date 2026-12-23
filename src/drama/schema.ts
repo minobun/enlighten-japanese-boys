@@ -53,7 +53,7 @@ const openSceneSchema = z.object({
 const stageSceneSchema = z.object({
   type: z.literal("stage"),
   headline: headlineModeSchema,
-  label: z.string().optional(), // 場面の時点(例: "合コンの前" / "その後")
+  label: z.string().optional(), // 場面の時点(例: "その前" / "その後")
   cast: z.array(z.string()).min(1).max(3), // 舞台に立つ人物(左から順)
   quote: quoteSchema.optional(),
   answer: answerSchema.optional(),

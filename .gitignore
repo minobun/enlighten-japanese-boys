@@ -5,6 +5,10 @@ node_modules
 # 作業用
 tmp
 
+# 実話の台本(本人の体験。非公開の diary に置き、使うときだけここにコピーする。docs/spec.md §15.4)
+content/private/*
+!content/private/README.md
+
 # 生成物(content/*.json から再生成可能)
 out
 public/audio

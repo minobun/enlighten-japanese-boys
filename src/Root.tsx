@@ -8,6 +8,8 @@ import { episodeSchema } from "./schema";
 import { Thumbnail } from "./Thumbnail";
 import { KyoriNarabePromo, kyoriNarabePromoDefaults } from "./promo/kyoriNarabe/KyoriNarabePromo";
 import { layout as promoLayout } from "./promo/kyoriNarabe/theme";
+import { NoseHairPromo, noseHairPromoDefaults } from "./promo/noseHair/NoseHairPromo";
+import { layout as noseLayout } from "./promo/noseHair/theme";
 
 // Studio 上でセーフエリアの境界線表示を切り替えるための開発用フラグ(docs/spec.md §3)。
 // コンテンツ本体ではないため content/*.json のスキーマ(episodeSchema)には含めない。
@@ -56,6 +58,16 @@ export const RemotionRoot: React.FC = () => {
         height={promoLayout.height}
         durationInFrames={promoLayout.durationInFrames}
         defaultProps={kyoriNarabePromoDefaults}
+      />
+      {/* 鼻毛検問官の紹介動画。同じく尺は固定 */}
+      <Composition
+        id="NoseHairPromo"
+        component={NoseHairPromo}
+        fps={noseLayout.fps}
+        width={noseLayout.width}
+        height={noseLayout.height}
+        durationInFrames={noseLayout.durationInFrames}
+        defaultProps={noseHairPromoDefaults}
       />
     </>
   );

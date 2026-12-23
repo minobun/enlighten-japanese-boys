@@ -1,4 +1,9 @@
-# 距離ならべ 紹介動画
+# ゲームの紹介動画
+
+- KyoriNarabePromo: 距離ならべ(下)
+- NoseHairPromo: 鼻毛検問官(https://minobun.github.io/nose-hair-inspector/)。2人の検問とオチを見せて URL で締める15秒・縦動画。BGM は `public/bgm/nose-hair-inspector.mp3`
+
+## 距離ならべ 紹介動画
 
 https://minobun.github.io/kyori-narabe/ をツイートで紹介するための15秒・縦動画(1080x1920 / 30fps)。
 ゲーム画面を React で描き直し、2問ぶんのプレイ(正解・1つズレ)を見せて URL で締める。

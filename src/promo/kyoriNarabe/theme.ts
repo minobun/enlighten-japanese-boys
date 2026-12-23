@@ -2,9 +2,7 @@
 // 色はゲーム本体(minobun.github.io/kyori-narabe)の CSS 変数をそのまま写している。
 // Shorts 本編の src/theme.ts とは別系統なので、ここに集約して他では直書きしない。
 
-import { loadFont as loadDelaGothicOne } from "@remotion/google-fonts/DelaGothicOne";
-import { loadFont as loadZenKakuGothicNew } from "@remotion/google-fonts/ZenKakuGothicNew";
-import { continueRender, delayRender, getStaticFiles, staticFile } from "remotion";
+import { promoFonts } from "../fonts";
 
 export const color = {
   sea: "#1d5b86",
@@ -46,43 +44,7 @@ export const continentColor = {
   oc: "#17a9a4",
 } as const;
 
-// フォント: public/promo-fonts/ に TTF が置いてあればそれを使い(ネットに出られない環境向け)、
-// 無ければ Google Fonts から読み込む。どちらもゲームと同じ Dela Gothic One / Zen Kaku Gothic New
-const LOCAL_DIR = "promo-fonts";
-const localFonts: { family: string; file: string; weight: string }[] = [
-  { family: "PromoDelaGothicOne", file: "DelaGothicOne-Regular.ttf", weight: "400" },
-  { family: "PromoZenKakuGothicNew", file: "ZenKakuGothicNew-Medium.ttf", weight: "500" },
-  { family: "PromoZenKakuGothicNew", file: "ZenKakuGothicNew-Bold.ttf", weight: "700" },
-  { family: "PromoZenKakuGothicNew", file: "ZenKakuGothicNew-Black.ttf", weight: "900" },
-];
-
-const hasLocal = localFonts.every((f) => getStaticFiles().some((s) => s.name === `${LOCAL_DIR}/${f.file}`));
-
-const loadFonts = (): { display: string; body: string } => {
-  if (hasLocal) {
-    const handle = delayRender("距離ならべ紹介動画のフォント読み込み");
-    Promise.all(
-      localFonts.map((f) => {
-        const face = new FontFace(f.family, `url(${staticFile(`${LOCAL_DIR}/${f.file}`)})`, { weight: f.weight });
-        document.fonts.add(face);
-        return face.load();
-      }),
-    ).then(() => continueRender(handle));
-    return { display: "PromoDelaGothicOne", body: "PromoZenKakuGothicNew" };
-  }
-  const { fontFamily: display } = loadDelaGothicOne("normal", {
-    subsets: ["japanese", "latin"],
-    ignoreTooManyRequestsWarning: true,
-  });
-  const { fontFamily: body } = loadZenKakuGothicNew("normal", {
-    weights: ["500", "700", "900"],
-    subsets: ["japanese", "latin"],
-    ignoreTooManyRequestsWarning: true,
-  });
-  return { display, body };
-};
-
-export const font = loadFonts();
+export const font = promoFonts;
 
 // 画面構成。ゲーム画面(幅540pxの論理座標)を拡大して縦動画の中央に置く
 export const layout = {

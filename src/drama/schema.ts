@@ -26,12 +26,20 @@ export const dramaLineSchema = z.object({
 
 const headlineModeSchema = z.enum(["prohibit", "instruct"]);
 
-// 舞台の上部に残る一言(例: 友達の「彼女いることは、内緒で」)
+// 舞台の上部に残る一言(例: 友達の「彼女いることは、内緒で」)。who は実際にそれを言った人
 const quoteSchema = z.object({
   who: z.string(),
   text: z.string(),
-  // active: 赤で強調 / dim: 灰色で残す / struck: 取り消し線(代わりの行動を見せる場面で使う)
+  // active: その場で言っている(赤。舞台に who が立っていて、吹き出しの尾が who を指す)
+  // dim: 前に言われた言葉を灰色で残す / struck: 前の言葉に取り消し線
+  // dim と struck は尾を付けず「〇〇の言葉」と出す(その場の誰かが言ったように見せない)
   state: z.enum(["active", "dim", "struck"]).default("active"),
+});
+
+// 青い吹き出しで出す代わりの行動(例: ずんだもんの「最初から伝える」)。who は舞台に立っている人
+const answerSchema = z.object({
+  who: z.string(),
+  text: z.string(),
 });
 
 const openSceneSchema = z.object({
@@ -48,7 +56,7 @@ const stageSceneSchema = z.object({
   label: z.string().optional(), // 場面の時点(例: "合コンの前" / "その後")
   cast: z.array(z.string()).min(1).max(3), // 舞台に立つ人物(左から順)
   quote: quoteSchema.optional(),
-  answer: z.string().optional(), // 青い吹き出しで出す代わりの行動(例: "最初から伝える")
+  answer: answerSchema.optional(),
   lines: z.array(dramaLineSchema).min(1),
 });
 
@@ -82,7 +90,9 @@ export const dramaSchema = z
     drama.scenes.forEach((scene, s) => {
       const lineRefs = scene.lines.map((line) => line.who);
       const stageRefs =
-        scene.type === "stage" ? [...scene.cast, ...(scene.quote ? [scene.quote.who] : [])] : [];
+        scene.type === "stage"
+          ? [...scene.cast, ...(scene.quote ? [scene.quote.who] : []), ...(scene.answer ? [scene.answer.who] : [])]
+          : [];
       for (const who of [...lineRefs, ...stageRefs]) {
         if (!castKeys.has(who)) {
           ctx.addIssue({
@@ -93,6 +103,23 @@ export const dramaSchema = z
         }
       }
       lineRefs.forEach((who) => speakers.add(who));
+      // 吹き出しの尾は発言者を指す。舞台にいない人の発言を、舞台の誰かの吹き出しとして描かない
+      if (scene.type === "stage") {
+        if (scene.quote?.state === "active" && !scene.cast.includes(scene.quote.who)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", s, "quote", "who"],
+            message: `その場の一言(state: active)は舞台に立つ人の発言にするのだ。"${scene.quote.who}" は scenes[${s}].cast にいないのだ(前の発言なら dim か struck にするのだ)`,
+          });
+        }
+        if (scene.answer && !scene.cast.includes(scene.answer.who)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", s, "answer", "who"],
+            message: `代わりの行動は舞台に立つ人の発言にするのだ。"${scene.answer.who}" は scenes[${s}].cast にいないのだ`,
+          });
+        }
+      }
     });
     for (const who of speakers) {
       const member = drama.cast[who];
@@ -107,6 +134,13 @@ export const dramaSchema = z
   });
 
 export type Drama = z.infer<typeof dramaSchema>;
+export type StageScene = z.infer<typeof stageSceneSchema>;
+
+// 吹き出しの尾が指す人物(舞台の左からの位置)。尾を付けないときは null
+export const bubbleTails = (scene: StageScene): { quote: number | null; answer: number | null } => ({
+  quote: scene.quote?.state === "active" ? scene.cast.indexOf(scene.quote.who) : null,
+  answer: scene.answer ? scene.cast.indexOf(scene.answer.who) : null,
+});
 export type DramaScene = z.infer<typeof dramaSceneSchema>;
 export type DramaLine = z.infer<typeof dramaLineSchema>;
 export type CastMember = z.infer<typeof castMemberSchema>;

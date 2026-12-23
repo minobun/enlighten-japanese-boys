@@ -44,8 +44,8 @@
       "type": "stage",
       "headline": "instruct",
       "cast": ["zunda"],
-      "quote": { "who": "zunda", "text": "彼女いることは、内緒で", "state": "struck" },
-      "answer": "最初から伝える",
+      "quote": { "who": "friend", "text": "彼女いることは、内緒で", "state": "struck" },
+      "answer": { "who": "zunda", "text": "最初から伝える" },
       "lines": [
         { "who": "zunda", "kind": "say", "text": "彼女がいるなら、友達に内緒を頼まないのだ。" },
         { "who": "zunda", "kind": "say", "text": "紹介役で行くなら、最初からそう言うのだ。" }

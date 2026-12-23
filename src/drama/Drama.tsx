@@ -8,7 +8,7 @@ import { color, drama as tokens, fontFamily, fontWeight, safeArea, typography } 
 import type { DramaLayout, DramaSceneLayout } from "./metadata";
 import { fallbackDramaLayout } from "./metadata";
 import type { CastMember, Drama as DramaContent, DramaScene } from "./schema";
-import { dramaCredits } from "./schema";
+import { bubbleTails, dramaCredits } from "./schema";
 
 // 劇フォーマットの描画(docs/spec.md §15)。場面の型は open / stage / outro の3つだけで、
 // 話ごとのレイアウトは書かない(新しい話は content/*.json を書くだけで作れるようにする)。
@@ -125,12 +125,13 @@ const Bubble: React.FC<{
   text: string;
   top: number;
   height: number;
-  tailX: number;
+  tailX: number | null; // null なら尾を付けない(その場の誰かの発言ではない)
   tail: "down" | "up";
   background: string;
   textColor: string;
   struck?: boolean;
-}> = ({ text, top, height, tailX, tail, background, textColor, struck }) => (
+  caption?: string; // 尾が無いときに出す「〇〇の言葉」
+}> = ({ text, top, height, tailX, tail, background, textColor, struck, caption }) => (
   <div style={{ position: "absolute", top, left: innerLeft + 30, right: W - innerRight + 30, height }}>
     <div
       style={{
@@ -146,10 +147,13 @@ const Bubble: React.FC<{
         color: textColor,
         textDecoration: struck ? "line-through" : undefined,
         textDecorationThickness: struck ? 6 : undefined,
+        flexDirection: "column",
       }}
     >
-      {text}
+      {caption && <div style={{ fontSize: tokens.fontSize.small, textDecoration: "none" }}>{caption}</div>}
+      <div>{text}</div>
     </div>
+    {tailX !== null && (
     <div
       style={{
         position: "absolute",
@@ -162,6 +166,7 @@ const Bubble: React.FC<{
         [tail === "down" ? "borderTop" : "borderBottom"]: `40px solid ${background}`,
       }}
     />
+    )}
   </div>
 );
 
@@ -290,7 +295,9 @@ const SceneView: React.FC<{
   }
 
   const slots = SLOTS[scene.cast.length] ?? SLOTS[1];
-  const slotOf = (who: string) => slots[Math.max(0, scene.cast.indexOf(who))];
+  const slotOf = (who: string) => slots[scene.cast.indexOf(who)];
+  const tails = bubbleTails(scene);
+  const tailX = (i: number | null) => (i === null || i < 0 ? null : slots[i].x);
   // 心の声の雲は、その台詞が始まってから場面の終わりまで残す
   const thought = scene.lines
     .slice(0, index + 1)
@@ -306,9 +313,10 @@ const SceneView: React.FC<{
           <Bubble
             text={scene.quote.text}
             top={tokens.stage.top + 50}
-            height={120}
-            tailX={slotOf(scene.quote.who).x}
+            height={tails.quote === null ? 140 : 120}
+            tailX={tailX(tails.quote)}
             tail="down"
+            caption={tails.quote === null ? `${(drama.cast[scene.quote.who]?.name ?? scene.quote.who).split("（")[0]}の言葉` : undefined}
             background={scene.quote.state === "active" ? color.prohibit : tokens.bubbleDim}
             textColor={scene.quote.state === "active" ? color.paper : color.mute}
             struck={scene.quote.state === "struck"}
@@ -317,7 +325,7 @@ const SceneView: React.FC<{
       )}
       {scene.answer ? (
         <FadeIn delay={6}>
-          <Bubble text={scene.answer} top={tokens.stage.top + 210} height={100} tailX={slots[0].x} tail="down" background={color.instruct} textColor={color.paper} />
+          <Bubble text={scene.answer.text} top={tokens.stage.top + 210} height={100} tailX={tailX(tails.answer)} tail="down" background={color.instruct} textColor={color.paper} />
         </FadeIn>
       ) : (
         scene.label && (

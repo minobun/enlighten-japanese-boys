@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { FadeIn } from "../../components/FadeIn";
+import { Voice, type VoiceLine } from "../Voice";
 import { Face, faces, type FaceSpec } from "./Face";
 import { color, font, layout } from "./theme";
 
@@ -527,17 +528,17 @@ const EndCard: React.FC<{ url: string }> = ({ url }) => {
   const t = usePop(0, 11);
   const u = usePop(14, 12);
   const bounce = 1 + 0.03 * Math.sin((frame / fps) * Math.PI * 2);
-  // 「整えて、かっこよくいこうぜ！」の字幕(このシーンの60フレーム目)に合わせて鼻毛が引っ込み、笑顔になる
-  const grow = interpolate(frame, [60, 70], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const shine = spring({ frame: frame - 70, fps, config: { damping: 8 } });
-  const endFace: FaceSpec = { ...faces.player, mouth: frame >= 70 ? "smile" : "frown" };
+  // 「整えて、かっこよくいこうぜ！」の字幕と声(このシーンの48フレーム目)に合わせて鼻毛が引っ込み、笑顔になる
+  const grow = interpolate(frame, [48, 58], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const shine = spring({ frame: frame - 58, fps, config: { damping: 8 } });
+  const endFace: FaceSpec = { ...faces.player, mouth: frame >= 58 ? "smile" : "frown" };
   return (
     <AbsoluteFill style={{ alignItems: "center", color: color.text, fontFamily: font.body }}>
       <div style={{ marginTop: 470, position: "relative", transform: `scale(${0.7 + 0.3 * t})`, opacity: Math.min(1, t * 2) }}>
         <div style={{ padding: 22, background: color.bgCard, borderRadius: 28, border: `4px solid ${color.border}` }}>
           <Face s={endFace} width={280} grow={grow} />
         </div>
-        {frame >= 70 ? (
+        {frame >= 58 ? (
           <div
             style={{
               position: "absolute",
@@ -592,6 +593,7 @@ const EndCard: React.FC<{ url: string }> = ({ url }) => {
         <div style={{ fontWeight: 900, fontSize: 34, color: color.bgCard2 }}>あそんでみてね</div>
         <div style={{ fontWeight: 900, fontSize: 44, marginTop: 6 }}>{url}</div>
       </div>
+      <div style={{ position: "absolute", bottom: 60, right: 60, fontSize: 30, fontWeight: 700, color: color.muted }}>VOICEVOX:青山龍星</div>
     </AbsoluteFill>
   );
 };
@@ -615,8 +617,16 @@ const captions: { from: number; dur: number; text: string; tone?: "accent" | "wh
   { from: 60, dur: 90, text: "1人3秒。\n出てなければ通過" },
   { from: 150, dur: 90, text: "よく見ると…\nいた！" },
   { from: 240, dur: 90, text: "最後は、\nあなたの番" },
-  { from: 330, dur: 60, text: "鼻毛が出てると、\nもったいないぜ", tone: "accent" },
-  { from: 390, dur: 60, text: "整えて、\nかっこよくいこうぜ！", tone: "accent" },
+  { from: 330, dur: 48, text: "鼻毛が出てると、\nもったいないぜ", tone: "accent" },
+  { from: 378, dur: 72, text: "整えて、\nかっこよくいこうぜ！", tone: "accent" },
+];
+
+// 青山龍星のナレーション(台詞は scripts/promo-voice.sh)
+const voiceLines: VoiceLine[] = [
+  { at: 4, file: "nose-1.wav", text: "この人、通してOKか？" },
+  { at: 174, file: "nose-2.wav", text: "鼻毛が出てるぞ！" },
+  { at: 246, file: "nose-3.wav", text: "お前の鼻毛は、出てないか？" },
+  { at: 378, file: "nose-4.wav", text: "整えて、かっこよくいこうぜ！" },
 ];
 
 export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume, url }) => (
@@ -665,6 +675,7 @@ export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume
         <Caption text={c.text} tone={c.tone} instant={c.from === 0} />
       </Sequence>
     ))}
-    <PromoBgm file={bgmFile} volume={bgmVolume} />
+    <Voice lines={voiceLines} />
+    <PromoBgm file={bgmFile} volume={bgmVolume * 0.4} />
   </AbsoluteFill>
 );

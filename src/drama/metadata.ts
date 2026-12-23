@@ -10,7 +10,8 @@ import { dramaLineKey } from "./narration";
 import type { Drama } from "./schema";
 
 // YouTube Shorts の上限。これを超えると Shorts として扱われないので警告する
-const SHORTS_MAX_SEC = 60;
+// 劇の制作目安(1話1エピソードを短く見せるための長さ)。YouTube Shorts の上限ではない
+const DRAMA_TARGET_MAX_SEC = 60;
 
 export type DramaSceneLayout = {
   from: number; // 動画先頭からの絶対フレーム
@@ -75,8 +76,8 @@ export const calculateDramaMetadata: CalculateMetadataFunction<Props> = async ({
   const durations = await measure(props);
   const layout = buildDramaLayout(props, (key) => durations.get(key) ?? FALLBACK_LINE_SEC, FPS);
   const seconds = layout.durationInFrames / FPS;
-  if (seconds > SHORTS_MAX_SEC) {
-    console.warn(`劇の総尺が ${seconds.toFixed(1)}秒なのだ。Shorts の上限 ${SHORTS_MAX_SEC}秒を超えているのだ`);
+  if (seconds > DRAMA_TARGET_MAX_SEC) {
+    console.warn(`劇の総尺が ${seconds.toFixed(1)}秒なのだ。劇の制作目安 ${DRAMA_TARGET_MAX_SEC}秒を超えているのだ(台詞を削れないか見るのだ)`);
   }
   return { durationInFrames: layout.durationInFrames, props: { ...props, layout } };
 };

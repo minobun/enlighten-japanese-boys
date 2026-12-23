@@ -651,6 +651,7 @@ narration:
 
 ### 15.3 音声と尺
 - `pnpm drama <id>` で検証 → 合成 → レンダリング → 概要欄まで通す（`--no-render` で合成と概要欄だけ）。
+- 実話版の見た目は `pnpm drama <id> --studio` で確認する。合成のあと、その JSON を読み込んだ Studio が開く。`pnpm studio` だけで開くと `Drama` はテスト用ダミーなので、実話版の確認にはならない。
 - `pnpm check:drama` で、`content/` と `content/private/` の劇 JSON とテスト用ダミー（`tests/fixtures/`、実話ではないので動画にしない）が検証を通り、吹き出しの尾が発言者を指すことを確かめる。
 - 台詞ごとに `cast[].speaker` の話者で合成する。キーは `s{場面番号}_{行番号}`（`src/drama/narration.ts`）。
 - 尺は wav 実長 + 行間 0.3 秒、場面の切り替えに 0.45 秒（§8 と同じ値）。フレーム数は書かない。60 秒を超えたら警告する。

@@ -10,7 +10,10 @@ import { defaultVoice } from "../src/schema";
 
 // 劇フォーマット(docs/spec.md §15)を content/*.json 1つから動画にする。
 //   pnpm drama <id>               検証 → 合成 → レンダリング → 概要欄
-//   pnpm drama <id> --no-render   検証 → 合成 → 概要欄(Studio で確認したいとき)
+//   pnpm drama <id> --no-render   検証 → 合成 → 概要欄
+//   pnpm drama <id> --studio      検証 → 合成 → その JSON を読み込んだ Studio を開く(実話版の見た目確認)
+// 実話の台本は content/private/ に置く(コミットしない。docs/spec.md §15.4)。Studio の既定はテスト用ダミーなので、
+// 実話版を見るときは --studio を使う
 // 合成は台詞ごとに話者(cast[].speaker)を切り替える。キャッシュの考え方は scripts/synthesize.ts と同じ
 
 const ROOT_DIR = join(__dirname, "..");
@@ -92,10 +95,20 @@ export const buildDramaDescription = (drama: Drama): string => {
   return [drama.title, "", drama.headline.instruct, "", ...credits, "", HASHTAGS.join(" ")].join("\n");
 };
 
-const render = (drama: Drama): void => {
+const writeProps = (drama: Drama): string => {
   const propsDir = mkdtempSync(join(tmpdir(), "enlighten-drama-"));
   const propsPath = join(propsDir, "props.json");
   writeFileSync(propsPath, JSON.stringify({ ...drama, debugSafeArea: false }));
+  return propsPath;
+};
+
+const studio = (drama: Drama): void => {
+  console.log(`[${drama.id}] Studio を開くのだ。左の一覧から Drama を選ぶと ${drama.id} が出るのだ(終了は Ctrl+C)`);
+  execFileSync(REMOTION_BIN, ["studio", `--props=${writeProps(drama)}`], { cwd: ROOT_DIR, stdio: "inherit" });
+};
+
+const render = (drama: Drama): void => {
+  const propsPath = writeProps(drama);
   execFileSync(REMOTION_BIN, ["render", "Drama", join(OUT_DIR, `${drama.id}.mp4`), `--props=${propsPath}`], {
     cwd: ROOT_DIR,
     stdio: "inherit",
@@ -105,13 +118,17 @@ const render = (drama: Drama): void => {
 const main = async () => {
   const id = process.argv[2];
   if (!id) {
-    console.error("使い方: pnpm drama <id> [--no-render]  例: pnpm drama ep12(content/private/ に置いた JSON の id)");
+    console.error("使い方: pnpm drama <id> [--no-render | --studio]  例: pnpm drama ep12(content/private/ に置いた JSON の id)");
     process.exit(1);
   }
   const drama = loadDrama(JSON.parse(readFileSync(findContentFile(id), "utf-8")));
   console.log(`[${id}] 企画の一行: ${drama.target}`);
 
   await synthesize(drama);
+  if (process.argv.includes("--studio")) {
+    studio(drama);
+    return;
+  }
   if (!process.argv.includes("--no-render")) {
     render(drama);
   }

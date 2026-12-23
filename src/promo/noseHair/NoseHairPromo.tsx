@@ -65,7 +65,8 @@ const Background: React.FC = () => (
   />
 );
 
-const Caption: React.FC<{ text: string; tone?: "accent" | "white" }> = ({ text, tone = "white" }) => (
+// instant: 最初のフレームから見せる(タイムラインのサムネイルになるため)
+const Caption: React.FC<{ text: string; tone?: "accent" | "white"; instant?: boolean }> = ({ text, tone = "white", instant = false }) => (
   <AbsoluteFill
     style={{
       top: layout.captionTop,
@@ -77,6 +78,7 @@ const Caption: React.FC<{ text: string; tone?: "accent" | "white" }> = ({ text, 
     }}
   >
     <FadeIn
+      delay={instant ? -6 : 0}
       style={{
         fontFamily: font.display,
         fontSize: 76,
@@ -390,27 +392,46 @@ const Magnifier: React.FC<{ s: FaceSpec; at: number }> = ({ s, at }) => {
 
 const Intro: React.FC = () => {
   const frame = useCurrentFrame();
-  const title = usePop(2, 10);
-  const grow = interpolate(frame, [24, 44], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(2)) });
+  const { fps } = useVideoConfig();
+  // 1フレーム目から顔とタイトルが見えている状態で始め、少し遅れて鼻を丸で示す
+  const settle = 1 + 0.04 * Math.max(0, 1 - frame / 10);
+  const ring = spring({ frame: frame - 22, fps, config: { damping: 9 } });
+  const pulse = 1 + 0.06 * Math.sin(((frame - 22) / fps) * Math.PI * 4);
+  const faceW = 520;
+  const k = faceW / 160;
   return (
     <AbsoluteFill style={{ alignItems: "center", color: color.text, fontFamily: font.body }}>
       <div
         style={{
-          marginTop: 470,
+          marginTop: 440,
           fontFamily: font.display,
           fontSize: 150,
           color: color.accent,
           textShadow: `0 4px 30px ${color.accentGlow}, 8px 8px 0 ${color.ink}`,
-          transform: `scale(${0.6 + 0.4 * title})`,
-          opacity: Math.min(1, title * 2),
+          transform: `scale(${settle})`,
         }}
       >
         鼻毛検問官
       </div>
-      <div style={{ marginTop: 50, transform: `scale(${0.9 + 0.1 * title})` }}>
+      <div style={{ marginTop: 50, position: "relative" }}>
         <div style={{ padding: 36, background: color.bgCard, borderRadius: 40, border: `4px solid ${color.border}`, boxShadow: `0 10px 40px ${color.shadow}` }}>
-          <Face s={faces.title} width={520} grow={grow} />
+          <Face s={faces.title} width={faceW} />
         </div>
+        {frame >= 22 ? (
+          <div
+            style={{
+              position: "absolute",
+              left: 36 + 80 * k - 75,
+              top: 36 + 108 * k - 75,
+              width: 150,
+              height: 150,
+              borderRadius: "50%",
+              border: `8px solid ${color.reject}`,
+              transform: `scale(${(0.4 + 0.6 * ring) * pulse})`,
+              opacity: Math.min(1, ring * 1.5),
+            }}
+          />
+        ) : null}
       </div>
     </AbsoluteFill>
   );
@@ -506,12 +527,34 @@ const EndCard: React.FC<{ url: string }> = ({ url }) => {
   const t = usePop(0, 11);
   const u = usePop(14, 12);
   const bounce = 1 + 0.03 * Math.sin((frame / fps) * Math.PI * 2);
+  // 「整えて、かっこよくいこうぜ！」の字幕(このシーンの60フレーム目)に合わせて鼻毛が引っ込み、笑顔になる
+  const grow = interpolate(frame, [60, 70], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const shine = spring({ frame: frame - 70, fps, config: { damping: 8 } });
+  const endFace: FaceSpec = { ...faces.player, mouth: frame >= 70 ? "smile" : "frown" };
   return (
     <AbsoluteFill style={{ alignItems: "center", color: color.text, fontFamily: font.body }}>
-      <div style={{ marginTop: 470, transform: `scale(${0.7 + 0.3 * t})`, opacity: Math.min(1, t * 2) }}>
+      <div style={{ marginTop: 470, position: "relative", transform: `scale(${0.7 + 0.3 * t})`, opacity: Math.min(1, t * 2) }}>
         <div style={{ padding: 22, background: color.bgCard, borderRadius: 28, border: `4px solid ${color.border}` }}>
-          <Face s={{ ...faces.title, noseHair: undefined }} width={280} />
+          <Face s={endFace} width={280} grow={grow} />
         </div>
+        {frame >= 70 ? (
+          <div
+            style={{
+              position: "absolute",
+              right: -30,
+              top: -30,
+              fontFamily: font.display,
+              fontSize: 40,
+              color: color.ink,
+              background: color.accent,
+              borderRadius: 999,
+              padding: "6px 20px",
+              transform: `scale(${shine}) rotate(8deg)`,
+            }}
+          >
+            清潔！
+          </div>
+        ) : null}
       </div>
       <div
         style={{
@@ -568,10 +611,10 @@ const PromoBgm: React.FC<{ file: string; volume: number }> = ({ file, volume }) 
 };
 
 const captions: { from: number; dur: number; text: string; tone?: "accent" | "white" }[] = [
-  { from: 0, dur: 60, text: "通行人の鼻毛を\nチェックせよ！" },
+  { from: 0, dur: 60, text: "この人、\n通してOK？" },
   { from: 60, dur: 90, text: "1人3秒。\n出てなければ通過" },
   { from: 150, dur: 90, text: "よく見ると…\nいた！" },
-  { from: 240, dur: 90, text: "最後は\nまさかの自分" },
+  { from: 240, dur: 90, text: "最後は、\nあなたの番" },
   { from: 330, dur: 60, text: "鼻毛が出てると、\nもったいないぜ", tone: "accent" },
   { from: 390, dur: 60, text: "整えて、\nかっこよくいこうぜ！", tone: "accent" },
 ];
@@ -580,9 +623,7 @@ export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume
   <AbsoluteFill style={{ fontFamily: font.body }}>
     <Background />
     <Sequence from={INTRO.from} durationInFrames={INTRO.dur}>
-      <SceneFade>
-        <Intro />
-      </SceneFade>
+      <Intro />
     </Sequence>
     <Sequence from={P1.from} durationInFrames={P1.dur}>
       <SceneFade>
@@ -621,7 +662,7 @@ export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume
     </Sequence>
     {captions.map((c) => (
       <Sequence key={c.from} from={c.from} durationInFrames={c.dur}>
-        <Caption text={c.text} tone={c.tone} />
+        <Caption text={c.text} tone={c.tone} instant={c.from === 0} />
       </Sequence>
     ))}
     <PromoBgm file={bgmFile} volume={bgmVolume} />

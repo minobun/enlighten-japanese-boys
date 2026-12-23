@@ -219,9 +219,9 @@ export const faces: Record<"title" | "clean" | "subtle" | "player", FaceSpec> = 
     brow: "thick",
     mouth: "smile",
     noseHair: {
-      strokeWidth: 2.3,
-      length: 16,
-      opacity: 0.95,
+      strokeWidth: 2.6,
+      length: 19,
+      opacity: 1,
       strands: [
         { side: "l", angle: 215, c1: [-2, 1], end: [0, 0] },
         { side: "l", angle: 250, c1: [2, -1], end: [-1, 1] },

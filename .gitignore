@@ -28,3 +28,6 @@ public/illustrations/*
 # 距離ならべ紹介動画のローカル用フォント(ネットに出られない環境で使う。README だけコミットする)
 public/promo-fonts/*
 !public/promo-fonts/README.md
+
+# 紹介動画のナレーション(scripts/promo-voice.sh で再生成できる)
+public/promo-audio

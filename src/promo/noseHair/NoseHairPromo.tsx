@@ -36,8 +36,8 @@ export const noseHairPromoDefaults: NoseHairPromoProps = {
 const INTRO = { from: 0, dur: 60 };
 const P1 = { from: 60, dur: 90 };
 const P2 = { from: 150, dur: 90 };
-const TWIST = { from: 240, dur: 90 };
-const END = { from: 330, dur: 120 };
+const TWIST = { from: 240, dur: 84 };
+const END = { from: 324, dur: 126 };
 
 // ---- ゲーム画面の論理座標(幅480) ----
 const G = {
@@ -528,17 +528,17 @@ const EndCard: React.FC<{ url: string }> = ({ url }) => {
   const t = usePop(0, 11);
   const u = usePop(14, 12);
   const bounce = 1 + 0.03 * Math.sin((frame / fps) * Math.PI * 2);
-  // 「整えて、かっこよくいこうぜ！」の字幕と声(このシーンの48フレーム目)に合わせて鼻毛が引っ込み、笑顔になる
-  const grow = interpolate(frame, [48, 58], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const shine = spring({ frame: frame - 58, fps, config: { damping: 8 } });
-  const endFace: FaceSpec = { ...faces.player, mouth: frame >= 58 ? "smile" : "frown" };
+  // 「整えて、かっこよくいこうぜ！」の声に合わせて、場面の頭で鼻毛が引っ込み、笑顔になる
+  const grow = interpolate(frame, [4, 14], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const shine = spring({ frame: frame - 14, fps, config: { damping: 8 } });
+  const endFace: FaceSpec = { ...faces.player, mouth: frame >= 14 ? "smile" : "frown" };
   return (
     <AbsoluteFill style={{ alignItems: "center", color: color.text, fontFamily: font.body }}>
       <div style={{ marginTop: 470, position: "relative", transform: `scale(${0.7 + 0.3 * t})`, opacity: Math.min(1, t * 2) }}>
         <div style={{ padding: 22, background: color.bgCard, borderRadius: 28, border: `4px solid ${color.border}` }}>
           <Face s={endFace} width={280} grow={grow} />
         </div>
-        {frame >= 58 ? (
+        {frame >= 14 ? (
           <div
             style={{
               position: "absolute",
@@ -615,18 +615,20 @@ const PromoBgm: React.FC<{ file: string; volume: number }> = ({ file, volume }) 
 const captions: { from: number; dur: number; text: string; tone?: "accent" | "white" }[] = [
   { from: 0, dur: 60, text: "この人、\n通してOK？" },
   { from: 60, dur: 90, text: "1人3秒。\n出てなければ通過" },
-  { from: 150, dur: 90, text: "よく見ると…\nいた！" },
-  { from: 240, dur: 90, text: "最後は、\nあなたの番" },
-  { from: 330, dur: 48, text: "鼻毛が出てると、\nもったいないぜ", tone: "accent" },
-  { from: 378, dur: 72, text: "整えて、\nかっこよくいこうぜ！", tone: "accent" },
+  { from: 150, dur: 90, text: "待て。\n鼻毛が出てる！" },
+  { from: 240, dur: 84, text: "最後は、\nあなたの番" },
+  { from: 324, dur: 62, text: "整えて、\nかっこよくいこうぜ！", tone: "accent" },
+  { from: 386, dur: 64, text: "今すぐ\nチェックだ！", tone: "accent" },
 ];
 
-// 青山龍星のナレーション(台詞は scripts/promo-voice.sh)
+// 青山龍星のナレーション。場面ごとに1本ずつ(台詞と話速は scripts/promo-voice.sh)
 const voiceLines: VoiceLine[] = [
-  { at: 4, file: "nose-1.wav", text: "この人、通してOKか？" },
-  { at: 174, file: "nose-2.wav", text: "鼻毛が出てるぞ！" },
-  { at: 246, file: "nose-3.wav", text: "お前の鼻毛は、出てないか？" },
-  { at: 378, file: "nose-4.wav", text: "整えて、かっこよくいこうぜ！" },
+  { at: 2, file: "nose-1.wav", text: "この人、通してOKか？" },
+  { at: 90, file: "nose-2.wav", text: "よし、清潔。通過だ！" },
+  { at: 166, file: "nose-3.wav", text: "待て。鼻毛が出てるぞ！" },
+  { at: 244, file: "nose-4.wav", text: "お前の鼻毛は、出てないか？" },
+  { at: 326, file: "nose-6.wav", text: "整えて、かっこよくいこうぜ！" },
+  { at: 387, file: "nose-7.wav", text: "鼻毛検問官、今すぐチェックだ。" },
 ];
 
 export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume, url }) => (
@@ -642,7 +644,7 @@ export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume
           no={1}
           scoreBefore={0}
           answer="pass"
-          tapAt={42}
+          tapAt={26}
           feedback={{ message: "清潔！通過！", mark: "ok" }}
         />
       </SceneFade>
@@ -655,7 +657,7 @@ export const NoseHairPromo: React.FC<NoseHairPromoProps> = ({ bgmFile, bgmVolume
           scoreBefore={10}
           answer="reject"
           tapAt={62}
-          magnifyAt={22}
+          magnifyAt={16}
           feedback={{ message: "鼻毛発見！拒否！", mark: "ng" }}
         />
       </SceneFade>

@@ -1,0 +1,60 @@
+{
+  "format": "drama",
+  "id": "ep12",
+  "title": "「彼女いるのは内緒で」と頼まれた話【ずんだもん】",
+  "target": "彼女がいて合コンに誘われた男が、友達に内緒を頼んで信頼を落とす → 次は彼女がいることと紹介役で行くことを最初に伝える",
+  "source": "オーナー本人の体験（本人が直接頼まれ、見聞きした範囲）。名前・場所・日時は入れず、細部は一般化した",
+  "cast": {
+    "zunda": { "name": "ぼく（ずんだもん）", "speaker": 3, "speedScale": 1.5, "credit": "VOICEVOX:ずんだもん", "color": "green" },
+    "friend": { "name": "友達", "speaker": 11, "speedScale": 1.3, "credit": "VOICEVOX:玄野武宏", "color": "warm" },
+    "metan": { "name": "会った子（めたん）", "color": "pink" }
+  },
+  "headline": { "prohibit": "彼女を隠して合コン", "instruct": "恋人の存在を隠さない" },
+  "scenes": [
+    {
+      "type": "open",
+      "headline": "prohibit",
+      "label": "ぼくの心の声",
+      "bigText": ["正直、", "キモいと", "思ったのだ"],
+      "lines": [{ "who": "zunda", "kind": "inner", "text": "正直、キモいと思ったのだ。" }]
+    },
+    {
+      "type": "stage",
+      "headline": "prohibit",
+      "label": "合コンの前",
+      "cast": ["friend", "zunda"],
+      "quote": { "who": "friend", "text": "彼女いることは、内緒で", "state": "active" },
+      "lines": [
+        { "who": "friend", "kind": "say", "text": "彼女いることは、内緒で。" },
+        { "who": "zunda", "kind": "mono", "text": "合コンの前に、友達にそう頼まれたのだ。" }
+      ]
+    },
+    {
+      "type": "stage",
+      "headline": "prohibit",
+      "label": "その後",
+      "cast": ["friend", "metan", "zunda"],
+      "quote": { "who": "friend", "text": "彼女いることは、内緒で", "state": "dim" },
+      "lines": [
+        { "who": "zunda", "kind": "mono", "text": "そいつは後で、合コンで会った子と、個別に会っていたのだ。" },
+        { "who": "zunda", "kind": "inner", "text": "なんか、キモいのだ。", "thought": "なんか、キモい" }
+      ]
+    },
+    {
+      "type": "stage",
+      "headline": "instruct",
+      "cast": ["zunda"],
+      "quote": { "who": "zunda", "text": "彼女いることは、内緒で", "state": "struck" },
+      "answer": "最初から伝える",
+      "lines": [
+        { "who": "zunda", "kind": "say", "text": "彼女がいるなら、友達に内緒を頼まないのだ。" },
+        { "who": "zunda", "kind": "say", "text": "紹介役で行くなら、最初からそう言うのだ。" }
+      ]
+    },
+    {
+      "type": "outro",
+      "headline": "instruct",
+      "lines": [{ "who": "zunda", "kind": "say", "text": "結婚前に遊ぶのはいいのだ。でも、友達に迷惑をかけるのはなしなのだ。" }]
+    }
+  ]
+}

@@ -24,3 +24,7 @@ public/character/*
 # item用イラスト(オーナーが用意する素材。README だけコミットする)
 public/illustrations/*
 !public/illustrations/README.md
+
+# 距離ならべ紹介動画のローカル用フォント(ネットに出られない環境で使う。README だけコミットする)
+public/promo-fonts/*
+!public/promo-fonts/README.md

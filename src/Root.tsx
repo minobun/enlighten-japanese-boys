@@ -6,6 +6,8 @@ import { loadEpisode } from "./loadEpisode";
 import { calculateMetadata, FPS } from "./metadata";
 import { episodeSchema } from "./schema";
 import { Thumbnail } from "./Thumbnail";
+import { KyoriNarabePromo, kyoriNarabePromoDefaults } from "./promo/kyoriNarabe/KyoriNarabePromo";
+import { layout as promoLayout } from "./promo/kyoriNarabe/theme";
 
 // Studio 上でセーフエリアの境界線表示を切り替えるための開発用フラグ(docs/spec.md §3)。
 // コンテンツ本体ではないため content/*.json のスキーマ(episodeSchema)には含めない。
@@ -44,6 +46,16 @@ export const RemotionRoot: React.FC = () => {
         height={1920}
         schema={episodeSchema}
         defaultProps={ep01}
+      />
+      {/* 距離ならべ(地理ゲーム)の紹介動画。Shorts 本編とは別物で、音声がないため尺は固定 */}
+      <Composition
+        id="KyoriNarabePromo"
+        component={KyoriNarabePromo}
+        fps={promoLayout.fps}
+        width={promoLayout.width}
+        height={promoLayout.height}
+        durationInFrames={promoLayout.durationInFrames}
+        defaultProps={kyoriNarabePromoDefaults}
       />
     </>
   );

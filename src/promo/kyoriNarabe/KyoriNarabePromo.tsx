@@ -35,10 +35,10 @@ export const kyoriNarabePromoDefaults: KyoriNarabePromoProps = {
 
 // ---- タイムライン(全450フレーム = 15秒) ----
 // 冒頭からお題を出して、見た人が一緒に考えるところから始める
-// ナレーション1本目(約4秒)を言い終えてから答えが出るよう、1問目を長めにとる
-const Q1 = { from: 0, dur: 196 };
-const Q3 = { from: 196, dur: 150 };
-const END = { from: 346, dur: 104 };
+// どの場面にもナレーションが1本入り、言い終えてから次の動きが来るように尺を合わせている
+const Q1 = { from: 0, dur: 150 };
+const Q3 = { from: 150, dur: 180 };
+const END = { from: 330, dur: 120 };
 
 // ---- ゲーム画面の論理座標(幅540) ----
 const H = {
@@ -620,9 +620,9 @@ const Board: React.FC<{ rows: Row[]; cityName: string; revealAt: number }> = ({ 
 const QuestionOne: React.FC = () => {
   const frame = useCurrentFrame();
   const city = cities.nairobi;
-  const tapSlot = 70;
-  const press = 112;
-  const reveal = 124;
+  const tapSlot = 60;
+  const press = 100;
+  const reveal = 110;
   const selected = frame >= tapSlot;
   const revealed = frame >= reveal;
   const rows: Row[] = revealed
@@ -660,9 +660,9 @@ const QuestionOne: React.FC = () => {
       />
       <Pointer
         waypoints={[
-          { f: 44, x: 470, y: 560 },
+          { f: 36, x: 470, y: 560 },
           { f: tapSlot, x: 300, y: slot0Y },
-          { f: 88, x: 300, y: slot0Y },
+          { f: 76, x: 300, y: slot0Y },
           { f: press, x: 300, y: H.buttonCenterY },
         ]}
         taps={[tapSlot, press]}
@@ -675,9 +675,9 @@ const QuestionOne: React.FC = () => {
 const QuestionThree: React.FC = () => {
   const frame = useCurrentFrame();
   const city = cities.seoul;
-  const tapSlot = 40;
-  const press = 74;
-  const reveal = 78;
+  const tapSlot = 60;
+  const press = 84;
+  const reveal = 88;
   const selected = frame >= tapSlot;
   const revealed = frame >= reveal;
   const line = [cities.newYork, cities.nairobi, cities.tokyo];
@@ -732,9 +732,9 @@ const QuestionThree: React.FC = () => {
       />
       <Pointer
         waypoints={[
-          { f: 18, x: 470, y: 420 },
+          { f: 36, x: 470, y: 420 },
           { f: tapSlot, x: 300, y: slot3Y },
-          { f: 54, x: 300, y: slot3Y },
+          { f: 70, x: 300, y: slot3Y },
           { f: press, x: 300, y: H.buttonCenterY },
         ]}
         taps={[tapSlot, press]}
@@ -819,18 +819,20 @@ const PromoBgm: React.FC<{ file: string; volume: number }> = ({ file, volume }) 
 };
 
 const captions: { from: number; dur: number; text: string }[] = [
-  { from: 0, dur: 124, text: "ロンドンから近い順。\nナイロビはどこ？" },
-  { from: 124, dur: 72, text: "答えると、\n距離がわかる" },
-  { from: 196, dur: 78, text: "並ぶほど、\n隙間がせまくなる" },
-  { from: 274, dur: 72, text: `東京とたった${fmt(Math.abs(D(cities.tokyo) - D(cities.seoul)))}km差。\nくやしい！` },
-  { from: 346, dur: 104, text: "あなたは何点\nとれる？" },
+  { from: 0, dur: 110, text: "ロンドンから近い順。\nナイロビはどこ？" },
+  { from: 110, dur: 40, text: "答えると、\n距離がわかる" },
+  { from: 150, dur: 88, text: "並ぶほど、\n隙間がせまくなる" },
+  { from: 238, dur: 92, text: `東京とたった${fmt(Math.abs(D(cities.tokyo) - D(cities.seoul)))}km差。\nくやしい！` },
+  { from: 330, dur: 120, text: "あなたは何点\nとれる？" },
 ];
 
-// ずんだもんのナレーション(台詞は scripts/promo-voice.sh)
+// ずんだもんのナレーション。場面ごとに1本ずつ(台詞と話速は scripts/promo-voice.sh)
 const voiceLines: VoiceLine[] = [
   { at: 2, file: "kyori-1.wav", text: "ロンドンから近い順に並べるのだ。ナイロビはどこなのだ？" },
-  { at: 126, file: "kyori-2.wav", text: "正解なのだ！" },
-  { at: 352, file: "kyori-3.wav", text: "距離ならべ、遊んでみてほしいのだ！" },
+  { at: 112, file: "kyori-2.wav", text: "正解なのだ！" },
+  { at: 154, file: "kyori-3.wav", text: "並ぶほど、隙間がせまくなるのだ。" },
+  { at: 240, file: "kyori-4.wav", text: "ソウルは惜しい、ひとつズレなのだ！" },
+  { at: 336, file: "kyori-5.wav", text: "距離ならべ、遊んでみてほしいのだ！" },
 ];
 
 export const KyoriNarabePromo: React.FC<KyoriNarabePromoProps> = ({ bgmFile, bgmVolume, url }) => {

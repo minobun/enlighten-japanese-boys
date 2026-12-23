@@ -33,10 +33,10 @@ export const kyoriNarabePromoDefaults: KyoriNarabePromoProps = {
 };
 
 // ---- タイムライン(全450フレーム = 15秒) ----
-const INTRO = { from: 0, dur: 54 };
-const Q1 = { from: 54, dur: 156 };
-const Q3 = { from: 210, dur: 150 };
-const END = { from: 360, dur: 90 };
+// 冒頭からお題を出して、見た人が一緒に考えるところから始める
+const Q1 = { from: 0, dur: 170 };
+const Q3 = { from: 170, dur: 160 };
+const END = { from: 330, dur: 120 };
 
 // ---- ゲーム画面の論理座標(幅540) ----
 const H = {
@@ -65,7 +65,8 @@ const SeaBackground: React.FC = () => (
   />
 );
 
-const Caption: React.FC<{ text: string }> = ({ text }) => (
+// instant: 最初のフレームから見せる(タイムラインのサムネイルになるため)
+const Caption: React.FC<{ text: string; instant?: boolean }> = ({ text, instant = false }) => (
   <AbsoluteFill
     style={{
       top: layout.captionTop,
@@ -77,6 +78,7 @@ const Caption: React.FC<{ text: string }> = ({ text }) => (
     }}
   >
     <FadeIn
+      delay={instant ? -6 : 0}
       style={{
         fontFamily: font.display,
         fontSize: 72,
@@ -613,61 +615,12 @@ const Board: React.FC<{ rows: Row[]; cityName: string; revealAt: number }> = ({ 
 
 // ================= シーン =================
 
-const Intro: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const title = spring({ frame: frame - 2, fps, config: { damping: 10, stiffness: 140 } });
-  const fanned: { c: City | null; rot: number; x: number; y: number; at: number }[] = [
-    { c: null, rot: -4, x: 190, y: 1060, at: 12 },
-    { c: cities.paris, rot: 3, x: 250, y: 1210, at: 18 },
-    { c: cities.newYork, rot: -2, x: 170, y: 1360, at: 24 },
-    { c: cities.sydney, rot: 4, x: 240, y: 1510, at: 30 },
-  ];
-  return (
-    <AbsoluteFill>
-      <div
-        style={{
-          position: "absolute",
-          top: 520,
-          left: 0,
-          right: 0,
-          textAlign: "center",
-          color: color.white,
-          transform: `scale(${0.6 + 0.4 * title})`,
-          opacity: Math.min(1, title * 2),
-        }}
-      >
-        <div style={{ fontFamily: font.display, fontSize: 170, lineHeight: 1.05, textShadow: `9px 9px 0 ${color.ink}` }}>
-          距離ならべ
-        </div>
-        <div style={{ fontFamily: font.body, fontWeight: 900, fontSize: 52, marginTop: 28, color: color.sub }}>
-          ロンドンから近い順に並べよう
-        </div>
-      </div>
-      {fanned.map((f, i) => (
-        <FanCard key={i} {...f} />
-      ))}
-    </AbsoluteFill>
-  );
-};
-
-const FanCard: React.FC<{ c: City | null; rot: number; x: number; y: number; at: number }> = ({ c, rot, x, y, at }) => {
-  const drop = useDrop(at);
-  return (
-    <div style={{ position: "absolute", left: x, top: y, ...drop }}>
-      <div style={{ transform: `scale(1.7) rotate(${rot}deg)`, transformOrigin: "top left", width: 380, color: color.ink, fontFamily: font.body }}>
-        <Card c={c} />
-      </div>
-    </div>
-  );
-};
-
 const QuestionOne: React.FC = () => {
   const frame = useCurrentFrame();
   const city = cities.nairobi;
-  const tapSlot = 40;
-  const press = 74;
-  const reveal = 78;
+  const tapSlot = 50;
+  const press = 84;
+  const reveal = 88;
   const selected = frame >= tapSlot;
   const revealed = frame >= reveal;
   const rows: Row[] = revealed
@@ -705,9 +658,9 @@ const QuestionOne: React.FC = () => {
       />
       <Pointer
         waypoints={[
-          { f: 16, x: 470, y: 560 },
+          { f: 26, x: 470, y: 560 },
           { f: tapSlot, x: 300, y: slot0Y },
-          { f: 54, x: 300, y: slot0Y },
+          { f: 64, x: 300, y: slot0Y },
           { f: press, x: 300, y: H.buttonCenterY },
         ]}
         taps={[tapSlot, press]}
@@ -720,9 +673,9 @@ const QuestionOne: React.FC = () => {
 const QuestionThree: React.FC = () => {
   const frame = useCurrentFrame();
   const city = cities.seoul;
-  const tapSlot = 36;
-  const press = 68;
-  const reveal = 72;
+  const tapSlot = 40;
+  const press = 74;
+  const reveal = 78;
   const selected = frame >= tapSlot;
   const revealed = frame >= reveal;
   const line = [cities.newYork, cities.nairobi, cities.tokyo];
@@ -777,9 +730,9 @@ const QuestionThree: React.FC = () => {
       />
       <Pointer
         waypoints={[
-          { f: 14, x: 470, y: 420 },
+          { f: 18, x: 470, y: 420 },
           { f: tapSlot, x: 300, y: slot3Y },
-          { f: 50, x: 300, y: slot3Y },
+          { f: 54, x: 300, y: slot3Y },
           { f: press, x: 300, y: H.buttonCenterY },
         ]}
         taps={[tapSlot, press]}
@@ -863,27 +816,19 @@ const PromoBgm: React.FC<{ file: string; volume: number }> = ({ file, volume }) 
 };
 
 const captions: { from: number; dur: number; text: string }[] = [
-  { from: 0, dur: 54, text: "世界の都市を、\n近い順に並べるだけ" },
-  { from: 54, dur: 78, text: "ナイロビは、\nどこに入る？" },
-  { from: 132, dur: 78, text: "答えると、\n距離が明かされる" },
-  { from: 210, dur: 72, text: "並ぶほど、\n隙間がせまくなる" },
-  { from: 282, dur: 78, text: `東京とたった${fmt(Math.abs(D(cities.tokyo) - D(cities.seoul)))}km差。\nくやしい！` },
-  { from: 360, dur: 90, text: "あなたは何点\nとれる？" },
+  { from: 0, dur: 88, text: "ロンドンから近い順。\nナイロビはどこ？" },
+  { from: 88, dur: 82, text: "答えると、\n距離がわかる" },
+  { from: 170, dur: 78, text: "並ぶほど、\n隙間がせまくなる" },
+  { from: 248, dur: 82, text: `東京とたった${fmt(Math.abs(D(cities.tokyo) - D(cities.seoul)))}km差。\nくやしい！` },
+  { from: 330, dur: 120, text: "あなたは何点\nとれる？" },
 ];
 
 export const KyoriNarabePromo: React.FC<KyoriNarabePromoProps> = ({ bgmFile, bgmVolume, url }) => {
   return (
     <AbsoluteFill style={{ fontFamily: font.body }}>
       <SeaBackground />
-      <Sequence from={INTRO.from} durationInFrames={INTRO.dur}>
-        <SceneFade>
-          <Intro />
-        </SceneFade>
-      </Sequence>
       <Sequence from={Q1.from} durationInFrames={Q1.dur}>
-        <SceneFade>
-          <QuestionOne />
-        </SceneFade>
+        <QuestionOne />
       </Sequence>
       <Sequence from={Q3.from} durationInFrames={Q3.dur}>
         <SceneFade>
@@ -897,7 +842,7 @@ export const KyoriNarabePromo: React.FC<KyoriNarabePromoProps> = ({ bgmFile, bgm
       </Sequence>
       {captions.map((c) => (
         <Sequence key={c.from} from={c.from} durationInFrames={c.dur}>
-          <Caption text={c.text} />
+          <Caption text={c.text} instant={c.from === 0} />
         </Sequence>
       ))}
       <PromoBgm file={bgmFile} volume={bgmVolume} />

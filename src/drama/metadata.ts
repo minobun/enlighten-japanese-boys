@@ -9,7 +9,6 @@ import { FALLBACK_LINE_SEC, FPS, LINE_PADDING_SEC, SCENE_PADDING_SEC } from "../
 import { dramaLineKey } from "./narration";
 import type { Drama } from "./schema";
 
-// YouTube Shorts の上限。これを超えると Shorts として扱われないので警告する
 // 劇の制作目安(1話1エピソードを短く見せるための長さ)。YouTube Shorts の上限ではない
 const DRAMA_TARGET_MAX_SEC = 60;
 

@@ -9,6 +9,7 @@ import { color, fontFamily, fontWeight, kaisetsu as t } from "../theme";
 import type { KaisetsuBeatLayout, KaisetsuLayout, KaisetsuProps } from "./metadata";
 import { buildKaisetsuLayout } from "./metadata";
 import { buildKaisetsuSeCues } from "./se";
+import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
@@ -134,9 +135,10 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
 }) => {
   const frame = useCurrentFrame();
   const mouthOpen = speaking && Math.floor(frame / MOUTH_FLAP_FRAMES) % 2 === 0;
-  const imagePath = member.imageDir ? characterImage(member.imageDir, emotion, mouthOpen) : undefined;
+  const closedPath = member.imageDir ? characterImage(member.imageDir, emotion, false) : undefined;
+  const openPath = member.imageDir ? characterImage(member.imageDir, emotion, true) : undefined;
   const bodyPath = member.imageDir ? characterBody(member.imageDir, emotion) : undefined;
-  const hasImage = imagePath !== undefined;
+  const layers = buildCharacterImageLayers(bodyPath, closedPath, openPath, mouthOpen);
   const crop = member.crop && member.crop.bottom > member.crop.top ? member.crop : DEFAULT_CROP;
   const fill = t.cast[member.color];
   const sideStyle: CSSProperties = member.side === "left" ? { left: L.margin } : { right: L.margin };
@@ -155,14 +157,14 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
         ...sideStyle,
       }}
     >
-      {hasImage && imagePath ? (
+      {layers.length > 0 ? (
         // 胸から上: crop.top〜crop.bottom の範囲が枠の高さぴったりになるよう拡大する
         // 下へのはみ出しは画面の外に出るだけ。横にはみ出した分は字幕の板の下に隠れる
         <div style={{ position: "absolute", inset: 0 }}>
-          {[bodyPath, imagePath].filter((p): p is string => p !== undefined).map((p) => (
+          {layers.map(({ path, visible }) => (
             <Img
-              key={p}
-              src={staticFile(p)}
+              key={path}
+              src={staticFile(path)}
               style={{
                 position: "absolute",
                 left: "50%",
@@ -170,6 +172,7 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
                 height: `${(1 / (crop.bottom - crop.top)) * 100}%`,
                 width: "auto",
                 maxWidth: "none",
+                opacity: visible ? 1 : 0,
                 transform: `translateX(-50%)${member.flip ? " scaleX(-1)" : ""}`,
               }}
             />

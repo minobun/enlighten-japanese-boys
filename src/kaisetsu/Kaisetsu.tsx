@@ -101,9 +101,29 @@ const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
   );
 };
 
-const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean }> = ({ member, dim }) => {
-  const imagePath = member.image ? `character/${member.image}` : undefined;
-  const hasImage = imagePath !== undefined && staticExists(imagePath);
+// 口パク: 話している間は5フレームごとに口を開け閉めする(フレーム決定的。画像の差し替えだけで、位置は動かさない)
+const MOUTH_FLAP_FRAMES = 5;
+
+const characterImage = (dir: string, emotion: string | undefined, open: boolean): string | undefined => {
+  const state = open ? "open" : "close";
+  const candidates = [
+    ...(emotion ? [`character/${dir}/${emotion}_${state}.png`, `character/${dir}/${emotion}_open.png`] : []),
+    `character/${dir}/mouth_${state}.png`,
+    `character/${dir}/mouth_close.png`,
+  ];
+  return candidates.find(staticExists);
+};
+
+const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: boolean; emotion?: string }> = ({
+  member,
+  dim,
+  speaking,
+  emotion,
+}) => {
+  const frame = useCurrentFrame();
+  const mouthOpen = speaking && Math.floor(frame / MOUTH_FLAP_FRAMES) % 2 === 0;
+  const imagePath = member.imageDir ? characterImage(member.imageDir, emotion, mouthOpen) : undefined;
+  const hasImage = imagePath !== undefined;
   const fill = t.cast[member.color];
   const sideStyle: CSSProperties = member.side === "left" ? { left: L.margin } : { right: L.margin };
   return (
@@ -121,7 +141,7 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean }> = ({ mem
         ...sideStyle,
       }}
     >
-      {hasImage ? (
+      {hasImage && imagePath ? (
         <Img src={staticFile(imagePath)} style={{ maxHeight: L.characterImageHeight, maxWidth: L.characterWidth, objectFit: "contain", objectPosition: "bottom" }} />
       ) : (
         <>
@@ -204,7 +224,13 @@ const BeatView: React.FC<{
         <Board board={board} />
       )}
       {Object.entries(content.cast).map(([key, member]) => (
-        <Character key={key} member={member} dim={speakerKey !== undefined && speakerKey !== key} />
+        <Character
+          key={key}
+          member={member}
+          dim={speakerKey !== undefined && speakerKey !== key}
+          speaking={speakerKey === key}
+          emotion={speakerKey === key && speaking >= 0 ? beat.lines[speaking].emotion : undefined}
+        />
       ))}
       <Caption content={content} beat={beat} layout={layout} />
       <Narration id={content.id} lines={layout.lines} />

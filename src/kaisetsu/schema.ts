@@ -13,11 +13,14 @@ const castMemberSchema = z.object({
   credit: z.string(), // 例: "VOICEVOX:ずんだもん"
   color: castColorSchema,
   side: z.enum(["left", "right"]),
-  image: z.string().optional(), // public/character/ からの相対パス。無ければ図形で描く
+  // public/character/ の下のフォルダ名。中に mouth_close.png と mouth_open.png を置くと、話している間だけ口を開け閉めする
+  // (nyanko3141592/remotion-voicevox-template と同じファイル名。表情差分は {表情}_close.png / {表情}_open.png)。無ければ図形で描く
+  imageDir: z.string().optional(),
 });
 
 const lineSchema = z.object({
   who: z.string(),
+  emotion: z.string().optional(), // 立ち絵の表情差分(例: "surprised")。ファイルが無ければ通常の顔
   text: z.string(), // 読み上げ文。字幕にもこの文を出す(劇と同じく台詞と字幕は同じ文)
 });
 

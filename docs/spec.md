@@ -696,6 +696,7 @@ CLAUDE.md の10個のルールは3選フォーマット向けに書かれてい�
 - ボケ役（`role: "boke"`、ずんだもん）：当たり前のことを大発見のように言ったり、ずれた答えを言ったりする。のだ調。
 - 解説役（`role: "explain"`、四国めたん）：突っ込みながら、何がずれていたかを説明する。
 - 左右に1人ずつ。話していない側は不透明度を下げるだけ。
+- 立ち絵は `cast[].imageDir`（`public/character/` の下のフォルダ）。`mouth_close.png` と `mouth_open.png` を置くと、話している間だけ口を開け閉めする。台詞に `emotion` を書くと、`{表情}_close.png` / `{表情}_open.png` があればその顔にする。ファイル名の決まりは nyanko3141592/remotion-voicevox-template（MIT License）にならった（THIRD_PARTY_NOTICES.md）。
 
 ### 16.2 JSON（`content/private/*.json`、`format: "kaisetsu"`）
 スキーマは `src/kaisetsu/schema.ts`。動画は章（`chapters`）の並びで、章は区切り（`beats`）の並び。区切りごとに、上の板（`board`）と台詞（`lines`）を持つ。板は次に `board` を持つ区切りまで残る。

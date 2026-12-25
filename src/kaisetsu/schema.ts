@@ -22,9 +22,17 @@ const castMemberSchema = z.object({
   flip: z.boolean().optional(), // 左右反転(キャラを画面の内側に向けたいとき)
 });
 
+// 手元の SE 素材（public/se の既存3種）を、区切りまたは台詞の先頭で再生する。
+const kaisetsuSeSchema = z.enum(["stamp", "switch", "page"]);
+const kaisetsuBgmSchema = z.object({
+  file: z.string().regex(/^[^/\\:]+\.(mp3|wav|ogg|m4a)$/i, "public/bgm の音源ファイル名を指定するのだ"),
+  volume: z.number().min(0).max(1).default(0.08),
+});
+
 const lineSchema = z.object({
   who: z.string(),
   emotion: z.string().optional(), // 立ち絵の表情差分(例: "surprised")。ファイルが無ければ通常の顔
+  se: kaisetsuSeSchema.optional(), // 台詞の先頭。指定したときだけ鳴らす
   text: z.string(), // 読み上げ文。字幕にもこの文を出す(劇と同じく台詞と字幕は同じ文)
 });
 
@@ -40,6 +48,7 @@ const boardSchema = z.discriminatedUnion("type", [
 
 const beatSchema = z.object({
   board: boardSchema.optional(),
+  se: kaisetsuSeSchema.optional(), // 区切りの先頭。指定したときだけ鳴らす
   lines: z.array(lineSchema).min(1),
 });
 
@@ -60,6 +69,9 @@ export const kaisetsuSchema = z
     cast: z.record(z.string(), castMemberSchema),
     chapters: z.array(chapterSchema).min(1),
     credits: z.array(z.string()).optional(), // 立ち絵などの素材クレジット
+    bgm: kaisetsuBgmSchema.optional(), // 無指定なら従来どおり音声のみ
+    seVolume: z.number().min(0).max(1).optional(),
+    descriptionNotes: z.array(z.string()).optional(), // 製品情報等、章・出典とは別に概要欄へ出す
     references: z.array(z.string()).optional(), // 台詞で触れた研究や調査(概要欄の「参考」に出す)
   })
   .superRefine((k, ctx) => {

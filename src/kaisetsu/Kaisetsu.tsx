@@ -1,11 +1,14 @@
 import type { CSSProperties } from "react";
 import { AbsoluteFill, getStaticFiles, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
+import { Bgm } from "../components/Bgm";
+import { Se } from "../components/Se";
 import { FadeIn } from "../components/FadeIn";
 import { Narration } from "../components/Narration";
 import { FPS } from "../metadata";
 import { color, fontFamily, fontWeight, kaisetsu as t } from "../theme";
 import type { KaisetsuBeatLayout, KaisetsuLayout, KaisetsuProps } from "./metadata";
 import { buildKaisetsuLayout } from "./metadata";
+import { buildKaisetsuSeCues } from "./se";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
@@ -270,8 +273,11 @@ const BeatView: React.FC<{
 export const Kaisetsu: React.FC<KaisetsuProps> = (props) => {
   const { debugSafeArea: _debug, layout: given, ...content } = props;
   const layout: KaisetsuLayout = given ?? buildKaisetsuLayout(content, () => 2, FPS);
+  const cues = buildKaisetsuSeCues(content, layout);
   return (
     <AbsoluteFill style={{ backgroundColor: color.ground, width: W }}>
+      {content.bgm && <Bgm bgm={content.bgm} durationInFrames={layout.durationInFrames} fps={FPS} />}
+      <Se cues={cues} volume={content.seVolume ?? 0.18} />
       {content.chapters.map((chapter, c) => {
         const chapterLayout = layout.chapters[c];
         if (!chapterLayout) {

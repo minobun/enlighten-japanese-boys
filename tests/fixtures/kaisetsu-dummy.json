@@ -1,0 +1,23 @@
+{
+  "format": "kaisetsu",
+  "id": "test-kaisetsu-dummy",
+  "title": "テスト用（公開しない）",
+  "target": "テスト用の企画の一行。描画と検証の確認だけに使う",
+  "sources": { "s1": { "text": "テスト用のダミー。実話ではないので動画にしない" } },
+  "cast": {
+    "zunda": { "name": "ずんだもん", "role": "boke", "speaker": 3, "speedScale": 1.25, "credit": "VOICEVOX:ずんだもん", "color": "green", "side": "left" },
+    "metan": { "name": "四国めたん", "role": "explain", "speaker": 2, "speedScale": 1.2, "credit": "VOICEVOX:四国めたん", "color": "pink", "side": "right" }
+  },
+  "chapters": [
+    {
+      "title": "第1章 テスト",
+      "source": "s1",
+      "beats": [
+        { "lines": [{ "who": "zunda", "text": "テスト用のボケなのだ。" }, { "who": "metan", "text": "テスト用の突っ込みよ。" }] },
+        { "board": { "type": "quote", "text": "テスト用の一言", "speaker": "役B", "source": "s1" }, "lines": [{ "who": "metan", "text": "テスト用の解説よ。" }] },
+        { "board": { "type": "compare", "ng": "テストのNG", "ok": "テストのOK" }, "lines": [{ "who": "zunda", "text": "なるほどなのだ。" }] },
+        { "board": { "type": "points", "heading": "テストのまとめ", "items": ["一つ目", "二つ目"] }, "lines": [{ "who": "metan", "text": "まとめよ。" }] }
+      ]
+    }
+  ]
+}

@@ -17,7 +17,8 @@
     "description": "tsx scripts/description.ts",
     "build:episode": "tsx scripts/build-episode.ts",
     "drama": "tsx scripts/drama.ts",
-    "check:drama": "tsx scripts/check-drama.ts"
+    "check:drama": "tsx scripts/check-drama.ts",
+    "kaisetsu": "tsx scripts/kaisetsu.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.503",

@@ -2,6 +2,11 @@ import { Composition, Still } from "remotion";
 import { z } from "zod";
 import ep01Raw from "../content/ep01-appearance-part1.json";
 import dramaDummyRaw from "../tests/fixtures/drama-dummy.json";
+import kaisetsuDummyRaw from "../tests/fixtures/kaisetsu-dummy.json";
+import { Kaisetsu } from "./kaisetsu/Kaisetsu";
+import { calculateKaisetsuMetadata } from "./kaisetsu/metadata";
+import { kaisetsuSchema, loadKaisetsu } from "./kaisetsu/schema";
+import { kaisetsu as kaisetsuTheme } from "./theme";
 import { Drama } from "./drama/Drama";
 import { calculateDramaMetadata } from "./drama/metadata";
 import { dramaSchema, loadDrama } from "./drama/schema";
@@ -24,6 +29,10 @@ const ep01 = loadEpisode(ep01Raw);
 // 劇フォーマット(docs/spec.md §15)。実話の台本はコミットしないので、Studio の既定はテスト用ダミー
 const dramaCompositionSchema = dramaSchema.and(z.object({ debugSafeArea: z.boolean() }));
 const dramaDummy = loadDrama(dramaDummyRaw);
+
+// 解説フォーマット(docs/spec.md §16、横長の長尺)。Studio の既定はテスト用ダミー
+const kaisetsuCompositionSchema = kaisetsuSchema.and(z.object({ debugSafeArea: z.boolean() }));
+const kaisetsuDummy = loadKaisetsu(kaisetsuDummyRaw);
 
 const defaultProps: CompositionProps = {
   ...ep01,
@@ -54,6 +63,16 @@ export const RemotionRoot: React.FC = () => {
         schema={dramaCompositionSchema}
         defaultProps={{ ...dramaDummy, debugSafeArea: false }}
         calculateMetadata={calculateDramaMetadata}
+      />
+      <Composition
+        id="Kaisetsu"
+        component={Kaisetsu}
+        fps={FPS}
+        width={kaisetsuTheme.width}
+        height={kaisetsuTheme.height}
+        schema={kaisetsuCompositionSchema}
+        defaultProps={{ ...kaisetsuDummy, debugSafeArea: false }}
+        calculateMetadata={calculateKaisetsuMetadata}
       />
       {/* docs/spec.md §13 / Issue #15: サムネイルを <Still> として動画と同時生成する */}
       <Still

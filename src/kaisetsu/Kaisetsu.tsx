@@ -11,6 +11,8 @@ import { buildKaisetsuLayout } from "./metadata";
 import { buildKaisetsuSeCues } from "./se";
 import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
+import { citationLabel, citationScreenUrl } from "./schema";
+import { ChartBoard } from "./ChartBoard";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
 // 上に板(題・実話の一言・大きな一言・箇条書き・NGとOK)、下の左右にボケ役と解説役、その間に字幕。
@@ -50,11 +52,50 @@ const boardBox: CSSProperties = {
 };
 
 type TextBoard = Exclude<KaisetsuBoard, { type: "illustration" }>;
-const BoardText: React.FC<{ board: TextBoard; compact?: boolean }> = ({ board, compact = false }) => {
+const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean }> = ({ board, compact = false, inner = false }) => {
   const box: CSSProperties = compact
     ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0, padding: "18px 12px" }
-    : boardBox;
-  const size = (px: number) => compact ? Math.round(px * 0.62) : px;
+    : inner
+      ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0, padding: "12px 24px" }
+      : boardBox;
+  const size = (px: number) => compact ? Math.round(px * 0.62) : inner ? Math.round(px * 0.78) : px;
+  if (board.type === "chart") {
+    return (
+      <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
+        <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
+        <ChartBoard chart={board} />
+      </div>
+    );
+  }
+  if (board.type === "table") {
+    const maxLength = Math.max(...board.columns.map(s => s.length), ...board.rows.flat().map(s => s.length));
+    const cellFont = board.columns.length === 4 || maxLength > 16 || board.rows.length >= 4 ? 30 : 39;
+    const font = inner ? Math.min(cellFont, board.rows.length >= 4 ? 26 : 34) : cellFont;
+    return (
+      <div style={{ ...box, padding: inner ? "8px 22px" : "24px 58px", gap: inner ? 10 : 16 }}>
+        <div style={{ ...jp, width: "100%", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ fontSize: inner ? 34 : 42, textAlign: "left", lineHeight: 1.12 }}>{board.heading}</div>
+          {board.unit && <div style={{ color: t.boardMute, fontSize: 22, flexShrink: 0 }}>{board.unit}</div>}
+        </div>
+        <table style={{ ...jp, width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: font, lineHeight: 1.15, textAlign: "left" }}>
+          <thead>
+            <tr>{board.columns.map((column, i) => (
+              <th key={i} scope="col" style={{ backgroundColor: t.chip, color: color.paper, padding: "10px 14px", overflowWrap: "anywhere", textAlign: i === 0 ? "left" : "right" }}>{column}</th>
+            ))}</tr>
+          </thead>
+          <tbody>
+            {board.rows.map((row, r) => (
+              <tr key={r} style={{ backgroundColor: board.highlightRow === r ? "#D6EBD0" : r % 2 === 0 ? "#FFFFFF" : "#E2E5E8" }}>
+                {row.map((cell, c) => (
+                  <td key={c} style={{ padding: "8px 14px", borderBottom: "1px solid #C9CED3", overflowWrap: "anywhere", textAlign: c === 0 ? "left" : "right", fontVariantNumeric: "tabular-nums" }}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   if (board.type === "title") {
     return (
       <div style={box}>
@@ -112,18 +153,21 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean }> = ({ board, c
 };
 
 // 絵は板の中に収める。画像なし・指定なしの場合の元の文字レイアウトはそのまま維持。
-const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
+const BoardVisual: React.FC<{ board: KaisetsuBoard; inner?: boolean }> = ({ board, inner = false }) => {
+  const box: CSSProperties = inner
+    ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0 }
+    : boardBox;
   const illustration = board.illustration;
   const imagePath = illustration ? `illustrations/${illustration.file}` : undefined;
   if (!illustration || !imagePath || !staticExists(imagePath)) {
     if (board.type === "illustration") {
-      return <BoardText board={{ type: "big", text: board.caption ?? board.illustration.alt, tone: "neutral" }} />;
+      return <BoardText board={{ type: "big", text: board.caption ?? board.illustration.alt, tone: "neutral" }} inner={inner} />;
     }
-    return <BoardText board={board} />;
+    return <BoardText board={board} inner={inner} />;
   }
   if (board.type === "illustration") {
     return (
-      <div style={{ ...boardBox, gap: 16, padding: "24px 40px" }}>
+      <div style={{ ...box, gap: 16, padding: "24px 40px" }}>
         <Img src={staticFile(imagePath)} alt={illustration.alt}
           style={{ width: "100%", flex: "1 1 0", minHeight: 0, objectFit: "contain" }} />
         {board.caption && <div style={{ ...jp, fontSize: t.fontSize.point, flexShrink: 0 }}>{board.caption}</div>}
@@ -131,13 +175,30 @@ const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
     );
   }
   return (
-    <div style={{ ...boardBox, flexDirection: illustration.side === "left" ? "row-reverse" : "row", gap: 24, padding: "24px 40px" }}>
+    <div style={{ ...box, flexDirection: illustration.side === "left" ? "row-reverse" : "row", gap: 24, padding: "24px 40px" }}>
       <div style={{ flex: "1 1 0", minWidth: 0, height: "100%" }}>
         <BoardText board={board} compact />
       </div>
       <div style={{ width: "40%", height: "100%", flexShrink: 0 }}>
         <Img src={staticFile(imagePath)} alt={illustration.alt}
           style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+      </div>
+    </div>
+  );
+};
+
+// 出典は表示している板と同期し、次の板に変わるまで残る。出典なしの動画は元の描画をそのまま使う。
+const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
+  if (!board.citations?.length) return <BoardVisual board={board} />;
+  return (
+    <div style={{ ...boardBox, padding: "14px 32px 36px", gap: 8, alignItems: "stretch" }}>
+      <div style={{ flex: "1 1 0", minHeight: 0, width: "100%", display: "flex" }}>
+        <BoardVisual board={board} inner />
+      </div>
+      <div style={{ ...jp, flexShrink: 0, margin: "0 52px", borderTop: "2px solid #C2C6CC", padding: "8px 4px 0", fontSize: 22, lineHeight: 1.24, color: t.boardMute, overflowWrap: "anywhere", textAlign: "left" }}>
+        {board.citations.map((citation, i) => (
+          <div key={i}>出典：{citationLabel(citation)} ｜ {citationScreenUrl(citation)}</div>
+        ))}
       </div>
     </div>
   );

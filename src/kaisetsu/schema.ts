@@ -49,15 +49,58 @@ const illustrationSchema = z.object({
 });
 const optionalIllustration = illustrationSchema.optional();
 
+// 公開できる一次資料だけ。実話の内部メモ (sources) とは別。リンク先は取得せず、表示と概要欄に使用する。
+const citationSchema = z.object({
+  title: z.string().min(1).max(64),
+  url: z.string().max(2048).refine((value) => {
+    if (/\s/.test(value)) return false;
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+    } catch { return false; }
+  }, "公開資料の https/http URL を指定するのだ"),
+  date: z.string().min(1).max(20).optional(),
+  page: z.string().min(1).max(20).optional(), // PDFのページや表番号 (例: "p. 5")
+});
+const citationFields = { citations: z.array(citationSchema).min(1).max(2).optional() };
+const tableCell = z.string().max(24);
+const tableSchema = z.object({
+  type: z.literal("table"),
+  heading: z.string().min(1).max(36),
+  unit: z.string().min(1).max(24).optional(),
+  columns: z.array(z.string().min(1).max(16)).min(2).max(4),
+  rows: z.array(z.array(tableCell).min(2).max(4)).min(1).max(5),
+  highlightRow: z.number().int().min(0).optional(),
+  // 表は全幅で見せる。イラストは別 board を使う。
+  illustration: z.never().optional(),
+  ...citationFields,
+});
+
+const chartSchema = z.object({
+  type: z.literal("chart"),
+  heading: z.string().min(1).max(36),
+  kind: z.enum(["bar", "line"]),
+  xLabel: z.string().min(1).max(28),
+  yLabel: z.string().min(1).max(28),
+  points: z.array(z.object({
+    x: z.number().min(-1e12).max(1e12),
+    y: z.number().min(-1e12).max(1e12),
+  })).min(2).max(121),
+  illustration: z.never().optional(),
+  ...citationFields,
+});
+
 // 板に出すもの。板は次に board を持つ区切りまで残る。
 const boardSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("title"), text: z.string(), sub: z.string().optional(), illustration: optionalIllustration }),
+  z.object({ type: z.literal("title"), text: z.string(), sub: z.string().optional(), illustration: optionalIllustration, ...citationFields }),
   // 実話の一言。source は sources のキー(実話の出典メモ)で、無いものは検証で止める
-  z.object({ type: z.literal("quote"), text: z.string(), speaker: z.string(), source: z.string(), illustration: optionalIllustration }),
-  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]), illustration: optionalIllustration }),
-  z.object({ type: z.literal("points"), heading: z.string().optional(), items: z.array(z.string()).min(1).max(4), illustration: optionalIllustration }),
-  z.object({ type: z.literal("compare"), ng: z.string(), ok: z.string(), illustration: optionalIllustration }),
-  z.object({ type: z.literal("illustration"), illustration: illustrationSchema, caption: z.string().optional() }),
+  z.object({ type: z.literal("quote"), text: z.string(), speaker: z.string(), source: z.string(), illustration: optionalIllustration, ...citationFields }),
+  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]), illustration: optionalIllustration, ...citationFields }),
+  z.object({ type: z.literal("points"), heading: z.string().optional(), items: z.array(z.string()).min(1).max(4), illustration: optionalIllustration, ...citationFields }),
+  z.object({ type: z.literal("compare"), ng: z.string(), ok: z.string(), illustration: optionalIllustration, ...citationFields }),
+  z.object({ type: z.literal("illustration"), illustration: illustrationSchema, caption: z.string().optional(), ...citationFields }),
+  tableSchema,
+  chartSchema,
 ]);
 
 const beatSchema = z.object({
@@ -87,6 +130,7 @@ export const kaisetsuSchema = z
     seVolume: z.number().min(0).max(1).optional(),
     descriptionNotes: z.array(z.string()).optional(), // 製品情報等、章・出典とは別に概要欄へ出す
     references: z.array(z.string()).optional(), // 台詞で触れた研究や調査(概要欄の「参考」に出す)
+    hashtags: z.array(z.string().regex(/^#[^\s#]+$/u)).max(8).optional(), // 未指定なら従来の恋愛向けハッシュタグ
   })
   .superRefine((k, ctx) => {
     const sides = Object.values(k.cast).map((m) => m.side);
@@ -118,6 +162,26 @@ export const kaisetsuSchema = z
             message: `実話の一言の出典 "${beat.board.source}" が sources にないのだ(作り話は入れないのだ)`,
           });
         }
+        if (beat.board?.type === "table") {
+          const table = beat.board;
+          table.rows.forEach((row, i) => {
+            if (row.length !== table.columns.length) {
+              ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "rows", i], message: "表の列数と行のセル数を合わせるのだ" });
+            }
+          });
+          if (table.highlightRow !== undefined && table.highlightRow >= table.rows.length) {
+            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "highlightRow"], message: "強調する行が表の範囲外なのだ" });
+          }
+        }
+        if (beat.board?.type === "chart") {
+          const chart = beat.board;
+          if (chart.kind === "bar" && chart.points.length > 30) {
+            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "points"], message: "棒グラフは30点まで。必要なら別の板に分けるのだ" });
+          }
+          if (chart.points.some((point, i) => i > 0 && point.x <= chart.points[i - 1].x)) {
+            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "points"], message: "xの値は重複せず昇順に並べるのだ" });
+          }
+        }
         beat.lines.forEach((line, l) => {
           if (!k.cast[line.who]) {
             ctx.addIssue({
@@ -134,6 +198,23 @@ export const kaisetsuSchema = z
 export type Kaisetsu = z.infer<typeof kaisetsuSchema>;
 export type KaisetsuBoard = z.infer<typeof boardSchema>;
 export type KaisetsuCastMember = z.infer<typeof castMemberSchema>;
+export type KaisetsuCitation = z.infer<typeof citationSchema>;
+export type KaisetsuChart = z.infer<typeof chartSchema>;
+
+export const citationLabel = (citation: KaisetsuCitation): string =>
+  [citation.title, citation.date, citation.page].filter(Boolean).join(" ｜ ");
+
+export const citationScreenUrl = (citation: KaisetsuCitation): string => {
+  const url = new URL(citation.url);
+  // 長いPDFリンクはドメインまで。省略しないリンクを概要欄に自動出力。
+  return citation.url.length <= 52 ? citation.url : url.hostname + "（URLは概要欄）";
+};
+
+export const kaisetsuCitationReferences = (k: Kaisetsu): string[] => [
+  ...new Set(k.chapters.flatMap(chapter => chapter.beats.flatMap(beat =>
+    (beat.board?.citations ?? []).map(citation => citationLabel(citation) + " " + citation.url)
+  ))),
+];
 
 export const isKaisetsuContent = (data: unknown): boolean =>
   typeof data === "object" && data !== null && (data as { format?: unknown }).format === "kaisetsu";

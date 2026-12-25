@@ -7,7 +7,7 @@ import { synthesizeVoiceLines } from "./voicevox";
 import { buildKaisetsuLayout } from "../src/kaisetsu/metadata";
 import { kaisetsuNarrationLines } from "../src/kaisetsu/narration";
 import { FPS } from "../src/metadata";
-import { kaisetsuCredits, kaisetsuIllustrations, loadKaisetsu, type Kaisetsu } from "../src/kaisetsu/schema";
+import { kaisetsuCredits, kaisetsuIllustrations, kaisetsuCitationReferences, loadKaisetsu, type Kaisetsu } from "../src/kaisetsu/schema";
 
 // 解説フォーマット(docs/spec.md §16)を JSON 1つから横長の動画にする。
 //   pnpm kaisetsu <id>                 検証 → 合成 → レンダリング → 概要欄
@@ -64,9 +64,10 @@ export const buildKaisetsuDescription = (k: Kaisetsu, starts?: number[]): string
   }
   // YouTube のチャプターになるよう、0:00 から始まる時刻を付ける
   const chapters = k.chapters.map((c, i) => (starts ? `${timestamp(starts[i])} ${c.title}` : `・${c.title}`));
-  const references = k.references && k.references.length > 0 ? ["参考", ...k.references.map((r) => `・${r}`), ""] : [];
+  const allReferences = [...new Set([...(k.references ?? []), ...kaisetsuCitationReferences(k)])];
+  const references = allReferences.length > 0 ? ["参考", ...allReferences.map((r) => `・${r}`), ""] : [];
   const notes = k.descriptionNotes?.length ? [...k.descriptionNotes, ""] : [];
-  return [k.title, "", ...chapters, "", ...notes, ...references, ...credits, "", HASHTAGS.join(" ")].join("\n");
+  return [k.title, "", ...chapters, "", ...notes, ...references, ...credits, "", (k.hashtags ?? HASHTAGS).join(" ")].join("\n");
 };
 
 // 立ち絵が置かれているのに素材のクレジットが無ければ止める(作者ごとの規約で表記が要る)

@@ -60,6 +60,7 @@ export const kaisetsuSchema = z
     cast: z.record(z.string(), castMemberSchema),
     chapters: z.array(chapterSchema).min(1),
     credits: z.array(z.string()).optional(), // 立ち絵などの素材クレジット
+    references: z.array(z.string()).optional(), // 台詞で触れた研究や調査(概要欄の「参考」に出す)
   })
   .superRefine((k, ctx) => {
     const sides = Object.values(k.cast).map((m) => m.side);

@@ -64,7 +64,8 @@ export const buildKaisetsuDescription = (k: Kaisetsu, starts?: number[]): string
   }
   // YouTube のチャプターになるよう、0:00 から始まる時刻を付ける
   const chapters = k.chapters.map((c, i) => (starts ? `${timestamp(starts[i])} ${c.title}` : `・${c.title}`));
-  return [k.title, "", ...chapters, "", ...credits, "", HASHTAGS.join(" ")].join("\n");
+  const references = k.references && k.references.length > 0 ? ["参考", ...k.references.map((r) => `・${r}`), ""] : [];
+  return [k.title, "", ...chapters, "", ...references, ...credits, "", HASHTAGS.join(" ")].join("\n");
 };
 
 // 立ち絵が置かれているのに素材のクレジットが無ければ止める(作者ごとの規約で表記が要る)

@@ -164,3 +164,44 @@ export const drama = {
   // 舞台カードの位置(画面座標。セーフエリアの内側)
   stage: { top: 450, bottom: 1210 },
 };
+
+// 解説フォーマット(docs/spec.md §16、横長の長尺動画)のトークン
+export const kaisetsu = {
+  width: 1920,
+  height: 1080,
+  board: "#F2F0EA", // 中央の黒板(明るい板)
+  boardInk: "#141822", // 板の上の文字
+  boardMute: "#5B6475",
+  panel: "rgba(14,21,36,0.92)", // 字幕の地
+  chip: "#1E273A", // 章の見出しの地
+  real: "#E8A33D", // 「実話」の札
+  cast: {
+    green: "#78BE64",
+    warm: "#D6AA78",
+    pink: "#D68CAA",
+    blue: "#78AADC",
+  },
+  fontSize: {
+    title: 96, // 章の見出し(板の上)
+    big: 104, // 大きな一言
+    quote: 72, // 実話の一言
+    point: 58, // 箇条書き
+    compare: 60,
+    caption: 54, // 字幕
+    speaker: 34, // 字幕の話者名
+    chip: 36, // 左上の章名
+    small: 30,
+  },
+  // 板・字幕・キャラの位置(画面座標)
+  layout: {
+    margin: 48,
+    boardTop: 120,
+    boardHeight: 560,
+    boardSide: 300, // 板の左右の余白(キャラの頭と重ならない幅)
+    captionTop: 740,
+    captionSide: 360,
+    characterWidth: 320,
+    characterImageHeight: 560, // 立ち絵の高さ(下端を画面下に合わせる)
+  },
+  idleOpacity: 0.6, // 話していないキャラの濃さ
+};

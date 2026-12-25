@@ -1,0 +1,105 @@
+import { z } from "zod";
+
+// 解説フォーマット(docs/spec.md §16)。ボケ役と解説役の掛け合いで、実話を1つずつ章にして解説する横長の長尺動画。
+// 新しい回は content/private/*.json(実話を含むのでコミットしない)を書くだけで作れる。章ごとのレイアウトは書かない
+
+const castColorSchema = z.enum(["green", "warm", "pink", "blue"]);
+
+const castMemberSchema = z.object({
+  name: z.string(), // 字幕に出す名前(例: "ずんだもん")
+  role: z.enum(["boke", "explain"]), // boke: ボケ役 / explain: 解説しながら突っ込む役
+  speaker: z.number().int(), // VOICEVOX の話者 ID
+  speedScale: z.number().optional(),
+  credit: z.string(), // 例: "VOICEVOX:ずんだもん"
+  color: castColorSchema,
+  side: z.enum(["left", "right"]),
+  image: z.string().optional(), // public/character/ からの相対パス。無ければ図形で描く
+});
+
+const lineSchema = z.object({
+  who: z.string(),
+  text: z.string(), // 読み上げ文。字幕にもこの文を出す(劇と同じく台詞と字幕は同じ文)
+});
+
+// 板に出すもの。板は次に board を持つ区切りまで残る
+const boardSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("title"), text: z.string(), sub: z.string().optional() }),
+  // 実話の一言。source は sources のキー(実話の出典メモ)で、無いものは検証で止める
+  z.object({ type: z.literal("quote"), text: z.string(), speaker: z.string(), source: z.string() }),
+  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]) }),
+  z.object({ type: z.literal("points"), heading: z.string().optional(), items: z.array(z.string()).min(1).max(4) }),
+  z.object({ type: z.literal("compare"), ng: z.string(), ok: z.string() }),
+]);
+
+const beatSchema = z.object({
+  board: boardSchema.optional(),
+  lines: z.array(lineSchema).min(1),
+});
+
+const chapterSchema = z.object({
+  title: z.string(), // 左上の章名。最初の区切りに board が無ければ、板にも大きく出す
+  source: z.string().optional(), // この章で扱う実話(sources のキー)
+  beats: z.array(beatSchema).min(1),
+});
+
+export const kaisetsuSchema = z
+  .object({
+    format: z.literal("kaisetsu"),
+    id: z.string(),
+    title: z.string(), // 概要欄の1行目
+    target: z.string(), // 企画の一行: 誰に・何を持ち帰ってもらうか
+    // 実話の出典メモ。キーごとに、オーナーの体験のどこまでが事実かを書く(作り話はしない)
+    sources: z.record(z.string(), z.object({ text: z.string() })),
+    cast: z.record(z.string(), castMemberSchema),
+    chapters: z.array(chapterSchema).min(1),
+    credits: z.array(z.string()).optional(), // 立ち絵などの素材クレジット
+  })
+  .superRefine((k, ctx) => {
+    const sides = Object.values(k.cast).map((m) => m.side);
+    if (new Set(sides).size !== sides.length) {
+      ctx.addIssue({ code: "custom", path: ["cast"], message: "左右に1人ずつ置くのだ(side が重なっているのだ)" });
+    }
+    k.chapters.forEach((chapter, c) => {
+      if (chapter.source && !k.sources[chapter.source]) {
+        ctx.addIssue({ code: "custom", path: ["chapters", c, "source"], message: `sources に "${chapter.source}" がないのだ` });
+      }
+      chapter.beats.forEach((beat, b) => {
+        if (beat.board?.type === "quote" && !k.sources[beat.board.source]) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["chapters", c, "beats", b, "board"],
+            message: `実話の一言の出典 "${beat.board.source}" が sources にないのだ(作り話は入れないのだ)`,
+          });
+        }
+        beat.lines.forEach((line, l) => {
+          if (!k.cast[line.who]) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["chapters", c, "beats", b, "lines", l],
+              message: `cast に "${line.who}" がいないのだ`,
+            });
+          }
+        });
+      });
+    });
+  });
+
+export type Kaisetsu = z.infer<typeof kaisetsuSchema>;
+export type KaisetsuBoard = z.infer<typeof boardSchema>;
+export type KaisetsuCastMember = z.infer<typeof castMemberSchema>;
+
+export const isKaisetsuContent = (data: unknown): boolean =>
+  typeof data === "object" && data !== null && (data as { format?: unknown }).format === "kaisetsu";
+
+export const loadKaisetsu = (data: unknown): Kaisetsu => {
+  const result = kaisetsuSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(`解説の JSON が仕様と合わないのだ:\n${result.error.issues.map((i) => `✖ ${i.message} (${i.path.join(".")})`).join("\n")}`);
+  }
+  return result.data;
+};
+
+// 声と素材のクレジット(重複は除く)。VOICEVOX のクレジットは必須(docs/spec.md §12)
+export const kaisetsuCredits = (k: Kaisetsu): string[] => [
+  ...new Set([...Object.values(k.cast).map((m) => m.credit), ...(k.credits ?? [])]),
+];

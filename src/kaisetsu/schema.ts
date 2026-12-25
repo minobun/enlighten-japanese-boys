@@ -36,14 +36,28 @@ const lineSchema = z.object({
   text: z.string(), // 読み上げ文。字幕にもこの文を出す(劇と同じく台詞と字幕は同じ文)
 });
 
-// 板に出すもの。板は次に board を持つ区切りまで残る
+// public/illustrations/ 内の利用許諾を確認済みの画像のみ。URL・絶対パス・親ディレクトリは禁止。
+const illustrationSchema = z.object({
+  file: z.string().refine((file) => {
+    const parts = file.split("/");
+    return parts.every((part) => part.length > 0 && part !== "." && part !== ".." && !/[\\:%?#\x00-\x1f]/.test(part)) &&
+      /\.(png|jpe?g|webp|svg)$/i.test(file);
+  }, "public/illustrations 内の画像を相対パスで指定するのだ"),
+  alt: z.string().min(1),
+  credit: z.string().min(1).optional(), // 配布元が要求する表記。必要ならURLも含める
+  side: z.enum(["left", "right"]).optional(),
+});
+const optionalIllustration = illustrationSchema.optional();
+
+// 板に出すもの。板は次に board を持つ区切りまで残る。
 const boardSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("title"), text: z.string(), sub: z.string().optional() }),
+  z.object({ type: z.literal("title"), text: z.string(), sub: z.string().optional(), illustration: optionalIllustration }),
   // 実話の一言。source は sources のキー(実話の出典メモ)で、無いものは検証で止める
-  z.object({ type: z.literal("quote"), text: z.string(), speaker: z.string(), source: z.string() }),
-  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]) }),
-  z.object({ type: z.literal("points"), heading: z.string().optional(), items: z.array(z.string()).min(1).max(4) }),
-  z.object({ type: z.literal("compare"), ng: z.string(), ok: z.string() }),
+  z.object({ type: z.literal("quote"), text: z.string(), speaker: z.string(), source: z.string(), illustration: optionalIllustration }),
+  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]), illustration: optionalIllustration }),
+  z.object({ type: z.literal("points"), heading: z.string().optional(), items: z.array(z.string()).min(1).max(4), illustration: optionalIllustration }),
+  z.object({ type: z.literal("compare"), ng: z.string(), ok: z.string(), illustration: optionalIllustration }),
+  z.object({ type: z.literal("illustration"), illustration: illustrationSchema, caption: z.string().optional() }),
 ]);
 
 const beatSchema = z.object({
@@ -133,6 +147,13 @@ export const loadKaisetsu = (data: unknown): Kaisetsu => {
 };
 
 // 声と素材のクレジット(重複は除く)。VOICEVOX のクレジットは必須(docs/spec.md §12)
+export const kaisetsuIllustrations = (k: Kaisetsu) =>
+  k.chapters.flatMap((chapter) => chapter.beats.flatMap((beat) => beat.board?.illustration ? [beat.board.illustration] : []));
+
 export const kaisetsuCredits = (k: Kaisetsu): string[] => [
-  ...new Set([...Object.values(k.cast).map((m) => m.credit), ...(k.credits ?? [])]),
+  ...new Set([
+    ...Object.values(k.cast).map((m) => m.credit),
+    ...(k.credits ?? []),
+    ...kaisetsuIllustrations(k).flatMap((illustration) => illustration.credit ? [illustration.credit] : []),
+  ]),
 ];

@@ -76,3 +76,42 @@ item とまとめ(Outro)に表示するイラスト画像を置く場所(docs/sp
 
 素材のクレジットが必要な場合は、`content/{id}.json` の `credits` フィールドに書けば
 `scripts/description.ts` が概要欄に自動で追記する(docs/spec.md §12 / Issue #14)。
+
+## 解説フォーマット（横長・kaisetsu）
+
+板の中に画像を表示できます。画像未指定の板の構成は変わりません。利用条件を確認した画像を `public/illustrations/` に置き、台本の `chapters[].beats[].board` から指定してください。画像自体はGitにコミットしません。
+
+### 文字と画像を一緒に表示する
+
+```json
+{
+  "type": "big",
+  "text": "似合う髪型を相談する",
+  "tone": "neutral",
+  "illustration": {
+    "file": "haircut.png",
+    "alt": "美容室で髪型を相談しているイラスト",
+    "side": "right",
+    "credit": "配布元が求めるクレジット"
+  }
+}
+```
+
+title/big/points/quote/compareのどの板にも追加可能です。sideはrightが既定、leftも指定できます。`file` はこのフォルダからの相対パス（PNG/JPG/WebP/SVG、子フォルダ可）、`alt` は必須。creditは配布元の条件に従い、必要ならURLも含めます。書いたcreditは概要欄へ重複なしで出力されます。
+
+### 画像だけの板
+
+```json
+{
+  "type": "illustration",
+  "illustration": {
+    "file": "floss.png",
+    "alt": "フロスで歯間を掃除するイラスト"
+  },
+  "caption": "歯ブラシの届きにくい歯の間も"
+}
+```
+
+captionは任意。全体の縦横比を維持し、はみ出さないように収めます。板は次にboardを指定した区切りまで残るため、台詞の途中で画像を切り替えたいときはbeatを分けます。
+
+Studioでは未配置の画像を指定しても文字（画像のみならcaptionまたはalt）が表示されます。MP4・静止画を書き出す際は指定した画像が欠損していれば先にエラーとなります。自動ダウンロードは行わず、配布元の動画・商用利用・加工・クレジット条件を確認して素材を配置してください。

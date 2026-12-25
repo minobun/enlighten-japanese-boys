@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, statSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findContentFile } from "./contentFile";
@@ -7,7 +7,7 @@ import { synthesizeVoiceLines } from "./voicevox";
 import { buildKaisetsuLayout } from "../src/kaisetsu/metadata";
 import { kaisetsuNarrationLines } from "../src/kaisetsu/narration";
 import { FPS } from "../src/metadata";
-import { kaisetsuCredits, loadKaisetsu, type Kaisetsu } from "../src/kaisetsu/schema";
+import { kaisetsuCredits, kaisetsuIllustrations, loadKaisetsu, type Kaisetsu } from "../src/kaisetsu/schema";
 
 // 解説フォーマット(docs/spec.md §16)を JSON 1つから横長の動画にする。
 //   pnpm kaisetsu <id>                 検証 → 合成 → レンダリング → 概要欄
@@ -95,6 +95,15 @@ const main = async () => {
     process.exit(1);
   }
   const k = loadKaisetsu(JSON.parse(readFileSync(findContentFile(id), "utf-8")));
+  // Studio は素材未配置でも文字で確認可能。書き出し時は指定画像が欠けていないか先に確認する。
+  if (!process.argv.includes("--studio") && !process.argv.includes("--no-render")) {
+    for (const illustration of kaisetsuIllustrations(k)) {
+      const path = join(ROOT_DIR, "public", "illustrations", illustration.file);
+      if (!existsSync(path) || !statSync(path).isFile()) {
+        throw new Error(`指定したイラストが見つからないのだ: public/illustrations/${illustration.file}`);
+      }
+    }
+  }
   console.log(`[${id}] 企画の一行: ${k.target}`);
   await synthesizeVoiceLines(AUDIO_DIR, k.id, kaisetsuNarrationLines(k));
 

@@ -31,8 +31,7 @@ const activeIndex = (frame: number, beat: KaisetsuBeatLayout): number => {
   return index;
 };
 
-const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
-  const box: CSSProperties = {
+const boardBox: CSSProperties = {
     position: "absolute",
     top: L.boardTop,
     left: L.boardSide,
@@ -48,23 +47,30 @@ const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
     padding: "40px 64px",
     textAlign: "center",
     boxSizing: "border-box",
-  };
+};
+
+type TextBoard = Exclude<KaisetsuBoard, { type: "illustration" }>;
+const BoardText: React.FC<{ board: TextBoard; compact?: boolean }> = ({ board, compact = false }) => {
+  const box: CSSProperties = compact
+    ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0, padding: "18px 12px" }
+    : boardBox;
+  const size = (px: number) => compact ? Math.round(px * 0.62) : px;
   if (board.type === "title") {
     return (
       <div style={box}>
-        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: t.fontSize.title, lineHeight: 1.25 }}>{board.text}</div>
-        {board.sub && <div style={{ ...jp, fontSize: t.fontSize.point, color: t.boardMute, marginTop: 24 }}>{board.sub}</div>}
+        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: size(t.fontSize.title), lineHeight: 1.25 }}>{board.text}</div>
+        {board.sub && <div style={{ ...jp, fontSize: size(t.fontSize.point), color: t.boardMute, marginTop: 24 }}>{board.sub}</div>}
       </div>
     );
   }
   if (board.type === "quote") {
     return (
       <div style={box}>
-        <div style={{ ...jp, fontSize: t.fontSize.small, color: color.paper, backgroundColor: t.real, borderRadius: 999, padding: "6px 22px", marginBottom: 28 }}>
+        <div style={{ ...jp, fontSize: size(t.fontSize.small), color: color.paper, backgroundColor: t.real, borderRadius: 999, padding: "6px 22px", marginBottom: 28 }}>
           実話
         </div>
-        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: t.fontSize.quote, lineHeight: 1.35 }}>「{board.text}」</div>
-        <div style={{ ...jp, fontSize: t.fontSize.small, color: t.boardMute, marginTop: 24 }}>{board.speaker}</div>
+        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: size(t.fontSize.quote), lineHeight: 1.35 }}>「{board.text}」</div>
+        <div style={{ ...jp, fontSize: size(t.fontSize.small), color: t.boardMute, marginTop: 24 }}>{board.speaker}</div>
       </div>
     );
   }
@@ -72,17 +78,17 @@ const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
     const tone = board.tone === "prohibit" ? color.prohibit : board.tone === "instruct" ? color.instruct : t.boardInk;
     return (
       <div style={box}>
-        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: t.fontSize.big, lineHeight: 1.25, color: tone }}>{board.text}</div>
+        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: size(t.fontSize.big), lineHeight: 1.25, color: tone }}>{board.text}</div>
       </div>
     );
   }
   if (board.type === "points") {
     return (
       <div style={{ ...box, alignItems: "flex-start", textAlign: "left" }}>
-        {board.heading && <div style={{ ...jp, fontSize: t.fontSize.point, color: t.boardMute, marginBottom: 20 }}>{board.heading}</div>}
+        {board.heading && <div style={{ ...jp, fontSize: size(t.fontSize.point), color: t.boardMute, marginBottom: 20 }}>{board.heading}</div>}
         {board.items.map((item, i) => (
           <FadeIn key={item} delay={i * 6}>
-            <div style={{ ...jp, fontSize: t.fontSize.point, lineHeight: 1.5 }}>
+            <div style={{ ...jp, fontSize: size(t.fontSize.point), lineHeight: 1.5 }}>
               {i + 1}. {item}
             </div>
           </FadeIn>
@@ -91,16 +97,48 @@ const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
     );
   }
   return (
-    <div style={{ ...box, flexDirection: "row", gap: 40 }}>
+    <div style={{ ...box, flexDirection: "row", gap: compact ? 16 : 40 }}>
       {[
         { mark: "NG", text: board.ng, tone: color.prohibit },
         { mark: "OK", text: board.ok, tone: color.instruct },
       ].map((side) => (
         <div key={side.mark} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
-          <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: t.fontSize.title, color: side.tone }}>{side.mark}</div>
-          <div style={{ ...jp, fontSize: t.fontSize.compare, lineHeight: 1.35 }}>{side.text}</div>
+          <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: size(t.fontSize.title), color: side.tone }}>{side.mark}</div>
+          <div style={{ ...jp, fontSize: size(t.fontSize.compare), lineHeight: 1.35 }}>{side.text}</div>
         </div>
       ))}
+    </div>
+  );
+};
+
+// 絵は板の中に収める。画像なし・指定なしの場合の元の文字レイアウトはそのまま維持。
+const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
+  const illustration = board.illustration;
+  const imagePath = illustration ? `illustrations/${illustration.file}` : undefined;
+  if (!illustration || !imagePath || !staticExists(imagePath)) {
+    if (board.type === "illustration") {
+      return <BoardText board={{ type: "big", text: board.caption ?? board.illustration.alt, tone: "neutral" }} />;
+    }
+    return <BoardText board={board} />;
+  }
+  if (board.type === "illustration") {
+    return (
+      <div style={{ ...boardBox, gap: 16, padding: "24px 40px" }}>
+        <Img src={staticFile(imagePath)} alt={illustration.alt}
+          style={{ width: "100%", flex: "1 1 0", minHeight: 0, objectFit: "contain" }} />
+        {board.caption && <div style={{ ...jp, fontSize: t.fontSize.point, flexShrink: 0 }}>{board.caption}</div>}
+      </div>
+    );
+  }
+  return (
+    <div style={{ ...boardBox, flexDirection: illustration.side === "left" ? "row-reverse" : "row", gap: 24, padding: "24px 40px" }}>
+      <div style={{ flex: "1 1 0", minWidth: 0, height: "100%" }}>
+        <BoardText board={board} compact />
+      </div>
+      <div style={{ width: "40%", height: "100%", flexShrink: 0 }}>
+        <Img src={staticFile(imagePath)} alt={illustration.alt}
+          style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+      </div>
     </div>
   );
 };

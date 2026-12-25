@@ -15,7 +15,9 @@
     "timing": "tsx scripts/timing.ts",
     "watch": "tsx scripts/watch.ts",
     "description": "tsx scripts/description.ts",
-    "build:episode": "tsx scripts/build-episode.ts"
+    "build:episode": "tsx scripts/build-episode.ts",
+    "drama": "tsx scripts/drama.ts",
+    "check:drama": "tsx scripts/check-drama.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.503",

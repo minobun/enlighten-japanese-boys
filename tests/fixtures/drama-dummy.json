@@ -1,0 +1,48 @@
+{
+  "format": "drama",
+  "id": "test-drama-dummy",
+  "title": "テスト用（公開しない）",
+  "target": "テスト用の企画の一行。描画と検証の確認だけに使う",
+  "source": "テスト用のダミー。実話ではないので動画にしない",
+  "cast": {
+    "a": { "name": "役A", "speaker": 3, "credit": "VOICEVOX:ずんだもん", "color": "green" },
+    "b": { "name": "役B", "speaker": 2, "credit": "VOICEVOX:四国めたん", "color": "pink" },
+    "c": { "name": "役C", "color": "blue" }
+  },
+  "headline": { "prohibit": "テスト用の赤", "instruct": "テスト用の青" },
+  "scenes": [
+    {
+      "type": "stage",
+      "headline": "prohibit",
+      "cast": ["c", "b", "a"],
+      "quote": { "who": "b", "text": "Bがその場で言う", "state": "active" },
+      "lines": [{ "who": "b", "kind": "say", "text": "テスト用の台詞です。" }]
+    },
+    {
+      "type": "stage",
+      "headline": "prohibit",
+      "cast": ["a"],
+      "quote": { "who": "b", "text": "Bが前に言った", "state": "dim" },
+      "lines": [{ "who": "a", "kind": "inner", "text": "テスト用の心の声なのだ。", "thought": "テスト" }]
+    },
+    {
+      "type": "stage",
+      "headline": "instruct",
+      "cast": ["b", "a"],
+      "quote": { "who": "c", "text": "Cが前に言った", "state": "struck" },
+      "answer": { "who": "a", "text": "Aの代わりの行動" },
+      "lines": [{ "who": "a", "kind": "say", "text": "テスト用の台詞なのだ。" }]
+    },
+    {
+      "type": "open",
+      "headline": "instruct",
+      "bigText": ["場面の順を", "入れ替えても"],
+      "lines": [{ "who": "a", "kind": "mono", "text": "テスト用なのだ。" }]
+    },
+    {
+      "type": "outro",
+      "headline": "instruct",
+      "lines": [{ "who": "b", "kind": "say", "text": "テスト用の締めです。" }]
+    }
+  ]
+}

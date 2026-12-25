@@ -1,6 +1,10 @@
 import { Composition, Still } from "remotion";
 import { z } from "zod";
 import ep01Raw from "../content/ep01-appearance-part1.json";
+import dramaDummyRaw from "../tests/fixtures/drama-dummy.json";
+import { Drama } from "./drama/Drama";
+import { calculateDramaMetadata } from "./drama/metadata";
+import { dramaSchema, loadDrama } from "./drama/schema";
 import { Episode } from "./Episode";
 import { loadEpisode } from "./loadEpisode";
 import { calculateMetadata, FPS } from "./metadata";
@@ -16,6 +20,10 @@ const compositionSchema = episodeSchema.extend({
 type CompositionProps = z.infer<typeof compositionSchema>;
 
 const ep01 = loadEpisode(ep01Raw);
+
+// 劇フォーマット(docs/spec.md §15)。実話の台本はコミットしないので、Studio の既定はテスト用ダミー
+const dramaCompositionSchema = dramaSchema.and(z.object({ debugSafeArea: z.boolean() }));
+const dramaDummy = loadDrama(dramaDummyRaw);
 
 const defaultProps: CompositionProps = {
   ...ep01,
@@ -35,6 +43,17 @@ export const RemotionRoot: React.FC = () => {
         schema={compositionSchema}
         defaultProps={defaultProps}
         calculateMetadata={calculateMetadata}
+      />
+      {/* 劇フォーマット(docs/spec.md §15)。尺は音声実長から calculateDramaMetadata が決める */}
+      <Composition
+        id="Drama"
+        component={Drama}
+        fps={FPS}
+        width={1080}
+        height={1920}
+        schema={dramaCompositionSchema}
+        defaultProps={{ ...dramaDummy, debugSafeArea: false }}
+        calculateMetadata={calculateDramaMetadata}
       />
       {/* docs/spec.md §13 / Issue #15: サムネイルを <Still> として動画と同時生成する */}
       <Still

@@ -133,3 +133,34 @@ export const label = {
   fontFamily: fontFamily.mono,
   fontWeight: fontWeight.medium,
 };
+
+// 劇フォーマット(docs/spec.md §15)のトークン。色・サイズはここにだけ書く
+export const drama = {
+  card: "#18203A", // 舞台カードの地
+  panel: "#1E273A", // 字幕パネルの地
+  bubbleDim: "#343C4E", // 残しておく一言(灰色)の吹き出し
+  thought: "#464E62", // 心の声(雲形)
+  ink: "#141822", // 図形の人物の目
+  cast: {
+    green: "#78BE64",
+    warm: "#D6AA78",
+    pink: "#D68CAA",
+    blue: "#78AADC",
+  },
+  fontSize: {
+    big: 110, // 開幕の大きな文字
+    bubble: 52, // 吹き出し・雲
+    caption: 56, // 字幕
+    speaker: 40, // 字幕の話者名
+    small: 32, // 役名・ラベル・クレジット
+  },
+  figure: {
+    headPx: 112,
+    bodyWidthPx: 160,
+    bodyHeightPx: 104,
+    imageHeightPx: 320, // 立ち絵があるときの高さ
+    idleOpacity: 0.55, // 誰かが話しているとき、話していない人物の濃さ
+  },
+  // 舞台カードの位置(画面座標。セーフエリアの内側)
+  stage: { top: 450, bottom: 1210 },
+};

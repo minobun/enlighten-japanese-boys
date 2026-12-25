@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findContentFile } from "./contentFile";
 import { synthesizeVoiceLines } from "./voicevox";
+import { buildKaisetsuLayout } from "../src/kaisetsu/metadata";
 import { kaisetsuNarrationLines } from "../src/kaisetsu/narration";
+import { FPS } from "../src/metadata";
 import { kaisetsuCredits, loadKaisetsu, type Kaisetsu } from "../src/kaisetsu/schema";
 
 // 解説フォーマット(docs/spec.md §16)を JSON 1つから横長の動画にする。
@@ -30,14 +32,57 @@ const writeProps = (k: Kaisetsu): string => {
   return path;
 };
 
-export const buildKaisetsuDescription = (k: Kaisetsu): string => {
-  const credits = kaisetsuCredits(k);
-  if (!credits.includes("VOICEVOX:ずんだもん")) {
-    throw new Error("概要欄に VOICEVOX:ずんだもん が入らないのだ");
+// wav の長さ(秒)。fmt と data のチャンクを探して読む
+const wavSeconds = (path: string): number => {
+  const buf = readFileSync(path);
+  let byteRate = 0;
+  for (let offset = 12; offset + 8 <= buf.length; ) {
+    const id = buf.toString("ascii", offset, offset + 4);
+    const size = buf.readUInt32LE(offset + 4);
+    if (id === "fmt ") byteRate = buf.readUInt32LE(offset + 16);
+    if (id === "data" && byteRate > 0) return size / byteRate;
+    offset += 8 + size + (size % 2);
   }
-  const chapters = k.chapters.map((c) => `・${c.title}`);
+  throw new Error(`wav の長さが読めないのだ: ${path}`);
+};
+
+const timestamp = (sec: number): string => {
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+// 章の頭の時刻(秒)。合成した wav の実長から、動画と同じ計算で出す
+const chapterStarts = (k: Kaisetsu): number[] =>
+  buildKaisetsuLayout(k, (key) => wavSeconds(join(AUDIO_DIR, k.id, `${key}.wav`)), FPS).chapters.map((c) => c.from / FPS);
+
+export const buildKaisetsuDescription = (k: Kaisetsu, starts?: number[]): string => {
+  const credits = kaisetsuCredits(k);
+  for (const member of Object.values(k.cast)) {
+    if (!credits.includes(member.credit)) {
+      throw new Error(`概要欄に ${member.credit} が入らないのだ`);
+    }
+  }
+  // YouTube のチャプターになるよう、0:00 から始まる時刻を付ける
+  const chapters = k.chapters.map((c, i) => (starts ? `${timestamp(starts[i])} ${c.title}` : `・${c.title}`));
   return [k.title, "", ...chapters, "", ...credits, "", HASHTAGS.join(" ")].join("\n");
 };
+
+// 立ち絵が置かれているのに素材のクレジットが無ければ止める(作者ごとの規約で表記が要る)
+const checkImageCredits = (k: Kaisetsu) => {
+  const used = Object.values(k.cast).filter((m) => {
+    const dir = m.imageDir ? join(ROOT_DIR, "public", "character", m.imageDir) : undefined;
+    return dir !== undefined && existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(".png"));
+  });
+  if (used.length > 0 && (k.credits ?? []).length === 0) {
+    throw new Error(`${used.map((m) => m.name).join("・")}の立ち絵を使うなら、作者の規約どおりのクレジットを credits に書くのだ`);
+  }
+  if (used.length < Object.keys(k.cast).length) {
+    console.warn(`[${k.id}] 立ち絵が無いキャラは図形で描くのだ: ${Object.values(k.cast).filter((m) => !used.includes(m)).map((m) => m.name).join("・")}`);
+  }
+};
+
+// 声の音量をそろえる(目安 -16 LUFS、ピーク -1.5 dBTP)。映像はそのままコピーする
+const LOUDNESS = "loudnorm=I=-16:TP=-1.5:LRA=11";
 
 const run = (args: string[]) => execFileSync(REMOTION_BIN, [...args, ...browserArgs()], { cwd: ROOT_DIR, stdio: "inherit" });
 
@@ -64,9 +109,18 @@ const main = async () => {
     return;
   }
   if (!process.argv.includes("--no-render")) {
-    run(["render", "Kaisetsu", join(OUT_DIR, `${id}.mp4`), `--props=${writeProps(k)}`]);
+    checkImageCredits(k);
+    const raw = join(OUT_DIR, `${id}.raw.mp4`);
+    run(["render", "Kaisetsu", raw, `--props=${writeProps(k)}`]);
+    const final = join(OUT_DIR, `${id}.mp4`);
+    execFileSync(REMOTION_BIN, ["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-af", LOUDNESS, "-ar", "48000", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", final], {
+      cwd: ROOT_DIR,
+      stdio: "inherit",
+    });
+    renameSync(raw, join(OUT_DIR, `${id}.raw-before-loudnorm.mp4`));
+    console.log(`[${id}] 書き出したのだ: out/${id}.mp4`);
   }
-  writeFileSync(join(OUT_DIR, `${id}.description.txt`), buildKaisetsuDescription(k));
+  writeFileSync(join(OUT_DIR, `${id}.description.txt`), buildKaisetsuDescription(k, chapterStarts(k)));
   console.log(`[${id}] 概要欄を書き出したのだ: out/${id}.description.txt`);
 };
 

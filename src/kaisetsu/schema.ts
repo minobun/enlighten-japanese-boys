@@ -62,6 +62,19 @@ export const kaisetsuSchema = z
     if (new Set(sides).size !== sides.length) {
       ctx.addIssue({ code: "custom", path: ["cast"], message: "左右に1人ずつ置くのだ(side が重なっているのだ)" });
     }
+    // ボケ役と解説役を1人ずつ(docs/spec.md §16)
+    for (const role of ["boke", "explain"] as const) {
+      const count = Object.values(k.cast).filter((m) => m.role === role).length;
+      if (count !== 1) {
+        ctx.addIssue({ code: "custom", path: ["cast"], message: `${role} 役はちょうど1人にするのだ(今は${count}人なのだ)` });
+      }
+    }
+    // 声のクレジットは「VOICEVOX:キャラ名」の形で全員分(docs/spec.md §12)
+    Object.entries(k.cast).forEach(([key, m]) => {
+      if (m.credit !== `VOICEVOX:${m.name}`) {
+        ctx.addIssue({ code: "custom", path: ["cast", key, "credit"], message: `credit は "VOICEVOX:${m.name}" にするのだ` });
+      }
+    });
     k.chapters.forEach((chapter, c) => {
       if (chapter.source && !k.sources[chapter.source]) {
         ctx.addIssue({ code: "custom", path: ["chapters", c, "source"], message: `sources に "${chapter.source}" がないのだ` });

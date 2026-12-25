@@ -104,6 +104,9 @@ const Board: React.FC<{ board: KaisetsuBoard }> = ({ board }) => {
 // 口パク: 話している間は5フレームごとに口を開け閉めする(フレーム決定的。画像の差し替えだけで、位置は動かさない)
 const MOUTH_FLAP_FRAMES = 5;
 
+// 立ち絵は2通りの置き方を受け付ける(public/character/README.md)
+//   1枚絵: {dir}/mouth_close.png と {dir}/mouth_open.png(表情差分は {表情}_close.png / {表情}_open.png)
+//   重ね絵: {dir}/body.png の上に、同じキャンバスサイズの口だけの {dir}/mouth_close.png / mouth_open.png を重ねる
 const characterImage = (dir: string, emotion: string | undefined, open: boolean): string | undefined => {
   const state = open ? "open" : "close";
   const candidates = [
@@ -113,6 +116,8 @@ const characterImage = (dir: string, emotion: string | undefined, open: boolean)
   ];
   return candidates.find(staticExists);
 };
+const characterBody = (dir: string, emotion: string | undefined): string | undefined =>
+  [...(emotion ? [`character/${dir}/${emotion}_body.png`] : []), `character/${dir}/body.png`].find(staticExists);
 
 const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: boolean; emotion?: string }> = ({
   member,
@@ -123,6 +128,7 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
   const frame = useCurrentFrame();
   const mouthOpen = speaking && Math.floor(frame / MOUTH_FLAP_FRAMES) % 2 === 0;
   const imagePath = member.imageDir ? characterImage(member.imageDir, emotion, mouthOpen) : undefined;
+  const bodyPath = member.imageDir ? characterBody(member.imageDir, emotion) : undefined;
   const hasImage = imagePath !== undefined;
   const fill = t.cast[member.color];
   const sideStyle: CSSProperties = member.side === "left" ? { left: L.margin } : { right: L.margin };
@@ -142,7 +148,15 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
       }}
     >
       {hasImage && imagePath ? (
-        <Img src={staticFile(imagePath)} style={{ maxHeight: L.characterImageHeight, maxWidth: L.characterWidth, objectFit: "contain", objectPosition: "bottom" }} />
+        <>
+          {[bodyPath, imagePath].filter((p): p is string => p !== undefined).map((p) => (
+            <Img
+              key={p}
+              src={staticFile(p)}
+              style={{ position: "absolute", bottom: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "bottom" }}
+            />
+          ))}
+        </>
       ) : (
         <>
           <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: fill, position: "relative" }}>

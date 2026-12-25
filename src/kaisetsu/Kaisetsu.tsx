@@ -112,12 +112,16 @@ const characterImage = (dir: string, emotion: string | undefined, open: boolean)
   const candidates = [
     ...(emotion ? [`character/${dir}/${emotion}_${state}.png`, `character/${dir}/${emotion}_open.png`] : []),
     `character/${dir}/mouth_${state}.png`,
+    ...(open ? [] : [`character/${dir}/mouth_closed.png`]),
     `character/${dir}/mouth_close.png`,
+    `character/${dir}/mouth_closed.png`,
   ];
   return candidates.find(staticExists);
 };
 const characterBody = (dir: string, emotion: string | undefined): string | undefined =>
-  [...(emotion ? [`character/${dir}/${emotion}_body.png`] : []), `character/${dir}/body.png`].find(staticExists);
+  [...(emotion ? [`character/${dir}/${emotion}_body.png`] : []), `character/${dir}/body.png`, `character/${dir}/normal_body.png`].find(staticExists);
+
+const DEFAULT_CROP = { top: 0, bottom: 0.45 };
 
 const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: boolean; emotion?: string }> = ({
   member,
@@ -130,6 +134,7 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
   const imagePath = member.imageDir ? characterImage(member.imageDir, emotion, mouthOpen) : undefined;
   const bodyPath = member.imageDir ? characterBody(member.imageDir, emotion) : undefined;
   const hasImage = imagePath !== undefined;
+  const crop = member.crop && member.crop.bottom > member.crop.top ? member.crop : DEFAULT_CROP;
   const fill = t.cast[member.color];
   const sideStyle: CSSProperties = member.side === "left" ? { left: L.margin } : { right: L.margin };
   return (
@@ -148,15 +153,25 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
       }}
     >
       {hasImage && imagePath ? (
-        <>
+        // 胸から上: crop.top〜crop.bottom の範囲が枠の高さぴったりになるよう拡大する
+        // 下へのはみ出しは画面の外に出るだけ。横にはみ出した分は字幕の板の下に隠れる
+        <div style={{ position: "absolute", inset: 0 }}>
           {[bodyPath, imagePath].filter((p): p is string => p !== undefined).map((p) => (
             <Img
               key={p}
               src={staticFile(p)}
-              style={{ position: "absolute", bottom: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "bottom" }}
+              style={{
+                position: "absolute",
+                left: "50%",
+                top: `${(-crop.top / (crop.bottom - crop.top)) * 100}%`,
+                height: `${(1 / (crop.bottom - crop.top)) * 100}%`,
+                width: "auto",
+                maxWidth: "none",
+                transform: `translateX(-50%)${member.flip ? " scaleX(-1)" : ""}`,
+              }}
             />
           ))}
-        </>
+        </div>
       ) : (
         <>
           <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: fill, position: "relative" }}>

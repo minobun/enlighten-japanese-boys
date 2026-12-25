@@ -201,7 +201,7 @@ export const kaisetsu = {
     captionTop: 740,
     captionSide: 360,
     characterWidth: 320,
-    characterImageHeight: 560, // 立ち絵の高さ(下端を画面下に合わせる)
+    characterImageHeight: 440, // 立ち絵を見せる枠の高さ(胸から上を、下端を画面下に合わせて見せる)
   },
   idleOpacity: 0.6, // 話していないキャラの濃さ
 };

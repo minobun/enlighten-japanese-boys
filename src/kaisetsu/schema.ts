@@ -16,6 +16,10 @@ const castMemberSchema = z.object({
   // public/character/ の下のフォルダ名。中に mouth_close.png と mouth_open.png を置くと、話している間だけ口を開け閉めする
   // (nyanko3141592/remotion-voicevox-template と同じファイル名。表情差分は {表情}_close.png / {表情}_open.png)。無ければ図形で描く
   imageDir: z.string().optional(),
+  // 立ち絵のどこからどこまでを見せるか(画像の高さに対する割合、0 が上端)。胸から上を見せるのが既定。
+  // キャラごとに絵の大きさや頭の位置が違うので、ここで合わせる(docs/spec.md §16.1)
+  crop: z.object({ top: z.number().min(0).max(1), bottom: z.number().min(0).max(1) }).optional(),
+  flip: z.boolean().optional(), // 左右反転(キャラを画面の内側に向けたいとき)
 });
 
 const lineSchema = z.object({

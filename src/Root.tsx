@@ -4,9 +4,10 @@ import ep01Raw from "../content/ep01-appearance-part1.json";
 import dramaDummyRaw from "../tests/fixtures/drama-dummy.json";
 import kaisetsuDummyRaw from "../tests/fixtures/kaisetsu-dummy.json";
 import { Kaisetsu } from "./kaisetsu/Kaisetsu";
+import { KaisetsuThumbnail } from "./kaisetsu/KaisetsuThumbnail";
 import { calculateKaisetsuMetadata } from "./kaisetsu/metadata";
 import { kaisetsuSchema, loadKaisetsu } from "./kaisetsu/schema";
-import { kaisetsu as kaisetsuTheme } from "./theme";
+import { kaisetsu as kaisetsuTheme, kaisetsuThumbnail as kaisetsuThumbnailTheme } from "./theme";
 import { Drama } from "./drama/Drama";
 import { calculateDramaMetadata } from "./drama/metadata";
 import { dramaSchema, loadDrama } from "./drama/schema";
@@ -73,6 +74,15 @@ export const RemotionRoot: React.FC = () => {
         schema={kaisetsuCompositionSchema}
         defaultProps={{ ...kaisetsuDummy, debugSafeArea: false }}
         calculateMetadata={calculateKaisetsuMetadata}
+      />
+      {/* 解説フォーマットのサムネイル(docs/spec.md §16.9) */}
+      <Still
+        id="KaisetsuThumbnail"
+        component={KaisetsuThumbnail}
+        width={kaisetsuThumbnailTheme.width}
+        height={kaisetsuThumbnailTheme.height}
+        schema={kaisetsuSchema}
+        defaultProps={kaisetsuDummy}
       />
       {/* docs/spec.md §13 / Issue #15: サムネイルを <Still> として動画と同時生成する */}
       <Still

@@ -169,6 +169,13 @@ const chapterSchema = z.object({
   beats: z.array(beatSchema).min(1),
 });
 
+// サムネイルの文言(docs/spec.md §16.9)。1行に収まる長さだけ受け付ける
+const thumbnailSchema = z.strictObject({
+  lines: z.array(z.string().trim().min(1).max(10)).min(1).max(2), // 右の役の大きな一言。1行目が赤
+  reply: z.string().trim().min(1).max(10).optional(), // 左の役の返し
+  band: z.string().trim().min(1).max(16).optional(), // 左下の帯
+});
+
 export const kaisetsuSchema = z
   .object({
     format: z.literal("kaisetsu"),
@@ -180,6 +187,7 @@ export const kaisetsuSchema = z
     cast: z.record(z.string(), castMemberSchema),
     chapters: z.array(chapterSchema).min(1),
     credits: z.array(z.string()).optional(), // 立ち絵などの素材クレジット
+    thumbnail: thumbnailSchema.optional(), // 無指定ならサムネイルを書き出さない
     bgm: kaisetsuBgmSchema.optional(), // 無指定なら従来どおり音声のみ
     seVolume: z.number().min(0).max(1).optional(),
     fitLongCaptions: z.boolean().optional(),

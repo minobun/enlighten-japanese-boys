@@ -10,6 +10,7 @@ type SeTrackProps = {
 // 1種類の SE を、指定フレームで単発再生する。素材ファイルはオーナーが public/se/ に用意するものなので、
 // 置かれていなければ警告ログを出すだけでレンダリングを続行する(クラッシュさせない)
 const SeTrack: React.FC<SeTrackProps> = ({ file, cueFrames, volume }) => {
+  if (cueFrames.length === 0 || volume === 0) return null;
   const path = `se/${file}`;
   const exists = getStaticFiles().some((staticFileEntry) => staticFileEntry.name === path);
 

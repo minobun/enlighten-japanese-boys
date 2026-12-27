@@ -24,6 +24,7 @@ pnpm timing ep01                 # 字幕タイミング算出
 pnpm watch ep01                  # content/*.json を見張って合成+timingを自動でやり直す(studio と併用)
 pnpm run build:episode ep01      # validate→合成→timing→render→概要欄 一気通貫
 pnpm drama ep12                  # 劇フォーマット(docs/spec.md §15)。content/private/ の JSON から動画に(--no-render で合成と概要欄だけ、--studio で実話版を Studio で確認)
+pnpm kaisetsu kaisetsu01           # 解説フォーマット(docs/spec.md §16、横長の長尺)。content/private/ の JSON から動画に
 ```
 
 (スクリプトは Issue の進行に伴って追加される。未実装のものは対応する Issue を確認)

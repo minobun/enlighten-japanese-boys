@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { AbsoluteFill, getStaticFiles, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, getStaticFiles, Img, interpolate, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { Bgm } from "../components/Bgm";
 import { Se } from "../components/Se";
 import { FadeIn } from "../components/FadeIn";
@@ -7,16 +7,17 @@ import { Narration } from "../components/Narration";
 import { FPS } from "../metadata";
 import { color, fontFamily, fontWeight, kaisetsu as t } from "../theme";
 import type { KaisetsuBeatLayout, KaisetsuLayout, KaisetsuProps } from "./metadata";
-import { activeKaisetsuLine, buildKaisetsuLayout } from "./metadata";
+import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout } from "./metadata";
 import { buildKaisetsuSeCues } from "./se";
 import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
 import { citationLabel, citationScreenUrl } from "./schema";
+import { MovingIllustration, type BoardClock } from "./MovingIllustration";
 import { ChartBoard } from "./ChartBoard";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
 // 上に板(題・実話の一言・大きな一言・箇条書き・NGとOK)、下の左右にボケ役と解説役、その間に字幕。
-// 動きは <FadeIn>(フェード + 4px 上スライド)だけ。話していない側は不透明度を下げるだけ
+// 立ち絵の位置は固定。板の演出は台本から指定する。
 
 const W = t.width;
 const L = t.layout;
@@ -143,7 +144,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
 };
 
 // 絵は板の中に収める。画像なし・指定なしの場合の元の文字レイアウトはそのまま維持。
-const BoardVisual: React.FC<{ board: KaisetsuBoard; inner?: boolean; animate?: boolean }> = ({ board, inner = false, animate = false }) => {
+const BoardVisual: React.FC<{ board: KaisetsuBoard; clock: BoardClock; inner?: boolean; animate?: boolean }> = ({ board, clock, inner = false, animate = false }) => {
   const box: CSSProperties = inner
     ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0 }
     : boardBox;
@@ -158,11 +159,45 @@ const BoardVisual: React.FC<{ board: KaisetsuBoard; inner?: boolean; animate?: b
     }
     return <BoardText board={board} inner={inner} />;
   }
+  const motion = illustration.motion;
+  const quadrant = illustration.quadrant;
+  const gallery = illustration.gallery;
+  const moving = gallery ? (
+    <div role="img" aria-label={illustration.alt} style={{ width: "100%", height: "100%", minHeight: 0, position: "relative" }}>
+      {gallery.order.map((entry, i) => {
+        const position = typeof entry === "string" ? entry : entry.quadrant;
+        const path = typeof entry === "string" ? imagePath : `illustrations/${entry.file}`;
+        if (!staticExists(path)) return null;
+        // 最初の2枚を中央から上段へ送り、下段に3枚目と4枚目を順に出す。
+        const elapsed = gallery.expandSec === undefined ? -1 : clock.frame / FPS - gallery.expandSec;
+        const progress = (start: number) => interpolate(elapsed, [start, start + 0.38], [0, 1],
+          { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+        const opacity = i < 2 ? 1 : progress(0.32 + (i - 2) * 0.52);
+        const top = i < 2 ? 25 * (1 - progress(0)) : 50 + 4 * (1 - opacity);
+        return (
+          <div key={i} style={{ position: "absolute", top: `${top}%`, left: i % 2 ? "50%" : 0,
+            width: "50%", height: "50%", overflow: "hidden", opacity }}>
+            <Img src={staticFile(path)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain",
+              objectPosition: position, transformOrigin: position, transform: "scale(2)", display: "block" }} />
+          </div>
+        );
+      })}
+    </div>
+  ) : quadrant ? (
+    <div style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden", ...imageMotion }}>
+      <Img src={staticFile(imagePath)} alt={illustration.alt} style={{
+        width: "100%", height: "100%", objectFit: "contain", objectPosition: quadrant,
+        transformOrigin: quadrant, transform: "scale(2)", display: "block",
+      }} />
+    </div>
+  ) : motion && (
+    <MovingIllustration motion={motion} clock={clock} src={staticFile(imagePath)} alt={illustration.alt} />
+  );
   if (board.type === "illustration") {
     return (
       <div style={{ ...box, gap: 16, padding: "24px 40px" }}>
-        <Img src={staticFile(imagePath)} alt={illustration.alt}
-          style={{ width: "100%", flex: "1 1 0", minHeight: 0, objectFit: "contain", ...imageMotion }} />
+        {moving ?? <Img src={staticFile(imagePath)} alt={illustration.alt}
+          style={{ width: "100%", flex: "1 1 0", minHeight: 0, objectFit: "contain", ...imageMotion }} />}
         {board.caption && <div style={{ ...jp, fontSize: t.fontSize.point, flexShrink: 0 }}>{board.caption}</div>}
       </div>
     );
@@ -172,21 +207,21 @@ const BoardVisual: React.FC<{ board: KaisetsuBoard; inner?: boolean; animate?: b
       <div style={{ flex: "1 1 0", minWidth: 0, height: "100%" }}>
         <BoardText board={board} compact />
       </div>
-      <div style={{ width: "40%", height: "100%", flexShrink: 0 }}>
-        <Img src={staticFile(imagePath)} alt={illustration.alt}
-          style={{ width: "100%", height: "100%", objectFit: "contain", ...imageMotion }} />
+      <div style={{ width: motion?.compare ? "50%" : "40%", height: "100%", flexShrink: 0 }}>
+        {moving ?? <Img src={staticFile(imagePath)} alt={illustration.alt}
+          style={{ width: "100%", height: "100%", objectFit: "contain", ...imageMotion }} />}
       </div>
     </div>
   );
 };
 
 // 出典は表示している板と同期し、次の板に変わるまで残る。出典なしの動画は元の描画をそのまま使う。
-const Board: React.FC<{ board: KaisetsuBoard; animate?: boolean }> = ({ board, animate }) => {
-  if (!board.citations?.length) return <BoardVisual board={board} animate={animate} />;
+const Board: React.FC<{ board: KaisetsuBoard; clock: BoardClock; animate?: boolean }> = ({ board, clock, animate }) => {
+  if (!board.citations?.length) return <BoardVisual clock={clock} board={board} animate={animate} />;
   return (
     <div style={{ ...boardBox, padding: "14px 32px 36px", gap: 8, alignItems: "stretch" }}>
       <div style={{ flex: "1 1 0", minHeight: 0, width: "100%", display: "flex" }}>
-        <BoardVisual board={board} inner animate={animate} />
+        <BoardVisual clock={clock} board={board} inner animate={animate} />
       </div>
       <div style={{ ...jp, flexShrink: 0, margin: "0 52px", borderTop: "2px solid #C2C6CC", padding: "8px 4px 0", fontSize: 22, lineHeight: 1.24, color: t.boardMute, overflowWrap: "anywhere", textAlign: "left" }}>
         {board.citations.map((citation, i) => (
@@ -295,6 +330,11 @@ const Caption: React.FC<{ content: KaisetsuContent; beat: KaisetsuContent["chapt
       {beat.lines.map((line, i) => {
         const lineLayout = layout.lines[i];
         const member = content.cast[line.who];
+        // 3行に収まるよう、長い字幕だけ左右の余白と行頭禁則を考慮して縮小する。
+        const columns = Math.ceil(Array.from(line.text).length / 3) + 1;
+        const captionSize = content.fitLongCaptions
+          ? Math.min(t.fontSize.caption, Math.floor((W - 2 * L.captionSide - 72) / columns))
+          : t.fontSize.caption;
         return (
           <Sequence key={lineLayout.key} from={lineLayout.from} durationInFrames={lineLayout.durationInFrames} layout="none">
             <FadeIn
@@ -311,7 +351,7 @@ const Caption: React.FC<{ content: KaisetsuContent; beat: KaisetsuContent["chapt
               }}
             >
               <div style={{ ...jp, fontSize: t.fontSize.speaker, color: member ? t.cast[member.color] : color.mute }}>{member?.name ?? line.who}</div>
-              <div style={{ ...jp, fontSize: t.fontSize.caption, color: color.paper, lineHeight: 1.4, lineBreak: "strict" }}>{line.text}</div>
+              <div style={{ ...jp, fontSize: captionSize, color: color.paper, lineHeight: 1.4, lineBreak: "strict" }}>{line.text}</div>
             </FadeIn>
           </Sequence>
         );
@@ -324,8 +364,9 @@ const BeatView: React.FC<{
   content: KaisetsuContent;
   chapterIndex: number;
   beatIndex: number;
-  layout: KaisetsuBeatLayout;
-}> = ({ content, chapterIndex, beatIndex, layout }) => {
+  beats: KaisetsuBeatLayout[];
+}> = ({ content, chapterIndex, beatIndex, beats }) => {
+  const layout = beats[beatIndex];
   const chapter = content.chapters[chapterIndex];
   const beat = chapter.beats[beatIndex];
   // 板は直前までで最後に board を持つ区切りのものを出す。章の最初で board が無ければ章名を出す
@@ -339,15 +380,19 @@ const BeatView: React.FC<{
     }
   }
   const boardChanged = boardFrom === beatIndex;
+  // 前の区切りから引き継いだ板では、演出を先頭から再生し直さない。
+  const origin = beats[boardFrom];
+  const clock = { lines: origin.lines, frame: useCurrentFrame() + layout.from - origin.from };
+  board = boardAtFrame(board, origin, clock.frame, FPS);
 
   return (
     <>
-      {boardChanged ? (
+      {boardChanged && !board.illustration?.gallery ? (
         <FadeIn style={{ position: "absolute", inset: 0 }}>
-          <Board board={board} animate />
+          <Board clock={clock} board={board} animate />
         </FadeIn>
       ) : (
-        <Board board={board} />
+        <Board clock={clock} board={board} />
       )}
       <Caption content={content} beat={beat} layout={layout} />
       <Narration id={content.id} lines={layout.lines} />
@@ -393,7 +438,7 @@ export const Kaisetsu: React.FC<KaisetsuProps> = (props) => {
                   from={beatLayout.from}
                   durationInFrames={last ? chapterLayout.durationInFrames - beatLayout.from : beatLayout.durationInFrames}
                 >
-                  <BeatView content={content} chapterIndex={c} beatIndex={b} layout={beatLayout} />
+                  <BeatView content={content} chapterIndex={c} beatIndex={b} beats={chapterLayout.beats} />
                 </Sequence>
               );
             })}

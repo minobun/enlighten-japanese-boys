@@ -38,7 +38,7 @@ const lineSchema = z.object({
 });
 
 // public/illustrations/ 内の利用許諾を確認済みの画像のみ。URL・絶対パス・親ディレクトリは禁止。
-const illustrationSchema = z.object({
+const imageSchema = z.object({
   file: z.string().refine((file) => {
     const parts = file.split("/");
     return parts.every((part) => part.length > 0 && part !== "." && part !== ".." && !/[\\:%?#\x00-\x1f]/.test(part)) &&
@@ -46,7 +46,48 @@ const illustrationSchema = z.object({
   }, "public/illustrations 内の画像を相対パスで指定するのだ"),
   alt: z.string().min(1),
   credit: z.string().min(1).optional(), // 配布元が要求する表記。必要ならURLも含める
+});
+
+// line はこの板を指定した beat 内の台詞番号（1始まり）。座標は元画像に対する割合。
+const cue = {
+  line: z.number().int().positive(),
+  offsetSec: z.number().nonnegative().default(0),
+  durationSec: z.number().positive().default(0.45),
+};
+const position = { x: z.number().min(0).max(1), y: z.number().min(0).max(1) };
+const motionSchema = z.strictObject({
+  width: z.number().positive(),
+  height: z.number().positive(),
+  zoom: z.strictObject({ ...cue, ...position, scale: z.number().min(1).max(10) }).optional(),
+  circle: z.strictObject({ ...cue, ...position, radius: z.number().positive().max(1) }).optional(),
+  highlight: z.strictObject({
+    ...cue, ...position,
+    shape: z.enum(["band", "ellipse", "glow"]),
+    rx: z.number().positive().max(1),
+    ry: z.number().positive().max(1),
+  }).optional(),
+  compare: z.strictObject({
+    ...cue,
+    after: imageSchema,
+    beforeLabel: z.string().min(1).max(10).default("Before"),
+    afterLabel: z.string().min(1).max(10).default("After"),
+  }).optional(),
+}).refine(m => m.zoom || m.circle || m.highlight || m.compare, "演出を1つ以上指定してください")
+  .refine(m => !(m.circle && m.highlight), "circle と highlight は片方だけ指定してください");
+export type BoardMotion = z.infer<typeof motionSchema>;
+
+const quadrant = z.enum(["top left", "top right", "bottom left", "bottom right"]);
+const galleryItem = z.union([quadrant, imageSchema.extend({ quadrant })]);
+const stillSchema = imageSchema.extend({
+  quadrant: quadrant.optional(),
+  gallery: z.strictObject({
+    order: z.array(galleryItem).min(2).max(4),
+    expandSec: z.number().nonnegative().optional(),
+  }).refine(g => g.order.length === (g.expandSec === undefined ? 2 : 4), "2枚から4枚に増やす場合は expandSec を指定してください").optional(),
   side: z.enum(["left", "right"]).optional(),
+}).refine(s => !(s.quadrant && s.gallery), "quadrant と gallery は片方だけ指定してください");
+const illustrationSchema = stillSchema.safeExtend({
+  motion: motionSchema.optional(),
 });
 const optionalIllustration = illustrationSchema.optional();
 
@@ -91,13 +132,25 @@ const chartSchema = z.object({
   ...citationFields,
 });
 
+const pointFields = {
+  heading: z.string().optional(),
+  items: z.array(z.string()).min(1).max(4),
+};
+const stepFields = {
+  line: cue.line,
+  offsetSec: cue.offsetSec,
+  illustration: stillSchema,
+};
+const pointStep = z.strictObject({ ...stepFields, ...pointFields });
+const bigStep = z.strictObject({ ...stepFields, text: z.string().min(1), illustration: stillSchema.optional() });
+
 // 板に出すもの。板は次に board を持つ区切りまで残る。
 const boardSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("title"), text: z.string(), sub: z.string().optional(), illustration: optionalIllustration, ...citationFields }),
   // 実話の一言。source は sources のキー(実話の出典メモ)で、無いものは検証で止める
   z.object({ type: z.literal("quote"), text: z.string(), speaker: z.string(), source: z.string(), illustration: optionalIllustration, ...citationFields }),
-  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]), illustration: optionalIllustration, ...citationFields }),
-  z.object({ type: z.literal("points"), heading: z.string().optional(), items: z.array(z.string()).min(1).max(4), illustration: optionalIllustration, ...citationFields }),
+  z.object({ type: z.literal("big"), text: z.string(), tone: z.enum(["prohibit", "instruct", "neutral"]), steps: z.array(bigStep).optional(), illustration: optionalIllustration, ...citationFields }),
+  z.object({ type: z.literal("points"), ...pointFields, illustration: optionalIllustration, steps: z.array(pointStep).optional(), ...citationFields }),
   z.object({ type: z.literal("compare"), ng: z.string(), ok: z.string(), illustration: optionalIllustration, ...citationFields }),
   z.object({ type: z.literal("illustration"), illustration: illustrationSchema, caption: z.string().optional(), ...citationFields }),
   tableSchema,
@@ -129,6 +182,7 @@ export const kaisetsuSchema = z
     credits: z.array(z.string()).optional(), // 立ち絵などの素材クレジット
     bgm: kaisetsuBgmSchema.optional(), // 無指定なら従来どおり音声のみ
     seVolume: z.number().min(0).max(1).optional(),
+    fitLongCaptions: z.boolean().optional(),
     lineGapSec: z.number().min(0).max(1).optional(),
     chapterGapSec: z.number().min(0).max(3).optional(),
     descriptionNotes: z.array(z.string()).optional(), // 製品情報等、章・出典とは別に概要欄へ出す
@@ -158,6 +212,28 @@ export const kaisetsuSchema = z
         ctx.addIssue({ code: "custom", path: ["chapters", c, "source"], message: `sources に "${chapter.source}" がないのだ` });
       }
       chapter.beats.forEach((beat, b) => {
+        if (beat.board?.type === "points" || beat.board?.type === "big") {
+          beat.board.steps?.forEach((step, i, steps) => {
+            const prev = steps[i - 1];
+            if (step.line > beat.lines.length || (prev && (step.line < prev.line ||
+                (step.line === prev.line && step.offsetSec <= prev.offsetSec)))) {
+              ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "steps", i],
+                message: "この区切りにある台詞と秒数を、切り替える順に指定してください" });
+            }
+          });
+        }
+        const motion = beat.board?.illustration?.motion;
+        if (motion && (beat.board?.illustration?.quadrant || beat.board?.illustration?.gallery)) {
+          ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "illustration"],
+            message: "quadrant・gallery は motion と併用できません" });
+        }
+        for (const effect of ["zoom", "circle", "highlight", "compare"] as const) {
+          const cue = motion?.[effect];
+          if (cue && cue.line > beat.lines.length) {
+            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "illustration", "motion", effect, "line"],
+              message: "この区切りに指定の台詞がありません" });
+          }
+        }
         if (beat.board?.type === "quote" && !k.sources[beat.board.source]) {
           ctx.addIssue({
             code: "custom",
@@ -232,7 +308,14 @@ export const loadKaisetsu = (data: unknown): Kaisetsu => {
 
 // 声と素材のクレジット(重複は除く)。VOICEVOX のクレジットは必須(docs/spec.md §12)
 export const kaisetsuIllustrations = (k: Kaisetsu) =>
-  k.chapters.flatMap((chapter) => chapter.beats.flatMap((beat) => beat.board?.illustration ? [beat.board.illustration] : []));
+  k.chapters.flatMap((chapter) => chapter.beats.flatMap((beat) => {
+    const image = beat.board?.illustration;
+    const after = image?.motion?.compare?.after;
+    const steps = beat.board?.type === "points" || beat.board?.type === "big" ? beat.board.steps : undefined;
+    const images = [...(image ? [image] : []), ...(steps ?? []).flatMap(step => step.illustration ? [step.illustration] : [])];
+    const extras = images.flatMap(item => item.gallery?.order.filter(entry => typeof entry !== "string") ?? []);
+    return [...images, ...(after ? [after] : []), ...extras];
+  }));
 
 export const kaisetsuCredits = (k: Kaisetsu): string[] => [
   ...new Set([

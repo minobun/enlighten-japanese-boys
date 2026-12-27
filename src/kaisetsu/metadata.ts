@@ -3,7 +3,7 @@ import type { CalculateMetadataFunction } from "remotion";
 import { getStaticFiles, staticFile } from "remotion";
 import { FPS } from "../metadata";
 import { kaisetsuLineKey } from "./narration";
-import type { Kaisetsu } from "./schema";
+import type { Kaisetsu, KaisetsuBoard } from "./schema";
 
 // 解説の尺は wav の実長から決める(docs/spec.md §16)。フレーム数は書かない
 export const KAISETSU_LINE_GAP_SEC = 0.25; // 掛け合いのテンポを保つ行間
@@ -76,4 +76,23 @@ export const calculateKaisetsuMetadata: CalculateMetadataFunction<KaisetsuProps>
   }
   const layout = buildKaisetsuLayout(props, (key) => seconds.get(key) ?? FALLBACK_LINE_SEC, FPS);
   return { durationInFrames: layout.durationInFrames, props: { ...props, layout } };
+};
+
+// 台詞を分割せずに板の文字と絵を同時に切り替える。時刻は元の beat の先頭基準。
+export const boardAtFrame = (board: KaisetsuBoard, layout: KaisetsuBeatLayout, frame: number, fps: number): KaisetsuBoard => {
+  if ((board.type !== "points" && board.type !== "big") || !board.steps) return board;
+  let active = board;
+  for (const step of board.steps) {
+    const line = layout.lines[step.line - 1];
+    const offset = Math.round(step.offsetSec * fps);
+    if (frame < line.from + offset) break;
+    if (offset >= line.durationInFrames) continue;
+    if (board.type === "big" && "text" in step) {
+      // 文字だけの切り替えでは、直前の絵と進行中の強調を維持する。
+      active = { ...board, text: step.text, illustration: step.illustration ?? active.illustration };
+    } else if (board.type === "points" && "items" in step) {
+      active = { ...board, heading: step.heading, items: step.items, illustration: step.illustration };
+    }
+  }
+  return active;
 };

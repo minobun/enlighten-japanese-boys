@@ -10,7 +10,8 @@ import { FPS } from "../src/metadata";
 import { kaisetsuCredits, kaisetsuIllustrations, kaisetsuCitationReferences, loadKaisetsu, type Kaisetsu } from "../src/kaisetsu/schema";
 
 // 解説フォーマット(docs/spec.md §16)を JSON 1つから横長の動画にする。
-//   pnpm kaisetsu <id>                 検証 → 合成 → レンダリング → 概要欄
+//   pnpm kaisetsu <id>                 検証 → 合成 → レンダリング → サムネイル → 概要欄
+//   pnpm kaisetsu <id> --thumbnail     検証 → サムネイルだけ(合成しない)
 //   pnpm kaisetsu <id> --no-render     検証 → 合成 → 概要欄
 //   pnpm kaisetsu <id> --studio        検証 → 合成 → その JSON を読み込んだ Studio を開く
 //   pnpm kaisetsu <id> --still 300     検証 → 合成 → 300フレーム目を out/{id}-300.png に書き出す(見た目の確認用)
@@ -89,13 +90,30 @@ const LOUDNESS = "loudnorm=I=-16:TP=-1.5:LRA=11";
 
 const run = (args: string[]) => execFileSync(REMOTION_BIN, [...args, ...browserArgs()], { cwd: ROOT_DIR, stdio: "inherit" });
 
+// 文言は台本の thumbnail(docs/spec.md §16.9)。無い台本では書き出さない
+const renderThumbnail = (k: Kaisetsu): boolean => {
+  if (!k.thumbnail) {
+    console.warn(`[${k.id}] 台本に thumbnail が無いので、サムネイルは書き出さないのだ`);
+    return false;
+  }
+  checkImageCredits(k);
+  mkdirSync(OUT_DIR, { recursive: true });
+  run(["still", "KaisetsuThumbnail", join(OUT_DIR, `${k.id}.thumbnail.png`), `--props=${writeProps(k)}`]);
+  console.log(`[${k.id}] サムネイルを書き出したのだ: out/${k.id}.thumbnail.png`);
+  return true;
+};
+
 const main = async () => {
   const id = process.argv[2];
   if (!id) {
-    console.error("使い方: pnpm kaisetsu <id> [--no-render | --studio | --still <frame>]");
+    console.error("使い方: pnpm kaisetsu <id> [--no-render | --studio | --still <frame> | --thumbnail]");
     process.exit(1);
   }
   const k = loadKaisetsu(JSON.parse(readFileSync(findContentFile(id), "utf-8")));
+  if (process.argv.includes("--thumbnail")) {
+    if (!renderThumbnail(k)) process.exitCode = 1;
+    return;
+  }
   // Studio は素材未配置でも文字で確認可能。書き出し時は指定画像が欠けていないか先に確認する。
   if (!process.argv.includes("--studio") && !process.argv.includes("--no-render")) {
     for (const illustration of kaisetsuIllustrations(k)) {
@@ -131,6 +149,7 @@ const main = async () => {
     });
     renameSync(raw, join(OUT_DIR, `${id}.raw-before-loudnorm.mp4`));
     console.log(`[${id}] 書き出したのだ: out/${id}.mp4`);
+    renderThumbnail(k);
   }
   writeFileSync(join(OUT_DIR, `${id}.description.txt`), buildKaisetsuDescription(k, chapterStarts(k)));
   console.log(`[${id}] 概要欄を書き出したのだ: out/${id}.description.txt`);

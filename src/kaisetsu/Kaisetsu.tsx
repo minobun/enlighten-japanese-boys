@@ -254,6 +254,47 @@ const characterBody = (dir: string, emotion: string | undefined): string | undef
 
 const DEFAULT_CROP = { top: 0, bottom: 0.45 };
 
+// 立ち絵そのもの(無ければ図形)。置き場所と大きさは親の枠が決める。本編とサムネイルで共用する
+export const CharacterArt: React.FC<{ member: KaisetsuCastMember; mouthOpen: boolean; emotion?: string }> = ({ member, mouthOpen, emotion }) => {
+  const closedPath = member.imageDir ? characterImage(member.imageDir, emotion, false) : undefined;
+  const openPath = member.imageDir ? characterImage(member.imageDir, emotion, true) : undefined;
+  const bodyPath = member.imageDir ? characterBody(member.imageDir, emotion) : undefined;
+  const layers = buildCharacterImageLayers(bodyPath, closedPath, openPath, mouthOpen);
+  const crop = member.crop && member.crop.bottom > member.crop.top ? member.crop : DEFAULT_CROP;
+  const fill = t.cast[member.color];
+  return layers.length > 0 ? (
+    // 胸から上: crop.top〜crop.bottom の範囲が枠の高さぴったりになるよう拡大する
+    // 下へのはみ出しは画面の外に出るだけ。横にはみ出した分は字幕の板の下に隠れる
+    <div style={{ position: "absolute", inset: 0 }}>
+      {layers.map(({ path, visible }) => (
+        <Img
+          key={path}
+          src={staticFile(path)}
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: `${(-crop.top / (crop.bottom - crop.top)) * 100}%`,
+            height: `${(1 / (crop.bottom - crop.top)) * 100}%`,
+            width: "auto",
+            maxWidth: "none",
+            opacity: visible ? 1 : 0,
+            transform: `translateX(-50%)${member.flip ? " scaleX(-1)" : ""}`,
+          }}
+        />
+      ))}
+    </div>
+  ) : (
+    <>
+      <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: fill, position: "relative" }}>
+        {[-1, 1].map((s) => (
+          <div key={s} style={{ position: "absolute", top: 58, left: 75 + s * 26 - 9, width: 18, height: 18, borderRadius: "50%", backgroundColor: t.boardInk }} />
+        ))}
+      </div>
+      <div style={{ width: 230, height: 190, borderRadius: "60px 60px 0 0", backgroundColor: fill, marginTop: 12 }} />
+    </>
+  );
+};
+
 const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: boolean; emotion?: string }> = ({
   member,
   dim,
@@ -262,12 +303,6 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
 }) => {
   const frame = useCurrentFrame();
   const mouthOpen = speaking && Math.floor(frame / MOUTH_FLAP_FRAMES) % 2 === 0;
-  const closedPath = member.imageDir ? characterImage(member.imageDir, emotion, false) : undefined;
-  const openPath = member.imageDir ? characterImage(member.imageDir, emotion, true) : undefined;
-  const bodyPath = member.imageDir ? characterBody(member.imageDir, emotion) : undefined;
-  const layers = buildCharacterImageLayers(bodyPath, closedPath, openPath, mouthOpen);
-  const crop = member.crop && member.crop.bottom > member.crop.top ? member.crop : DEFAULT_CROP;
-  const fill = t.cast[member.color];
   const sideStyle: CSSProperties = member.side === "left" ? { left: L.margin } : { right: L.margin };
   return (
     <div
@@ -285,37 +320,7 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
         ...sideStyle,
       }}
     >
-      {layers.length > 0 ? (
-        // 胸から上: crop.top〜crop.bottom の範囲が枠の高さぴったりになるよう拡大する
-        // 下へのはみ出しは画面の外に出るだけ。横にはみ出した分は字幕の板の下に隠れる
-        <div style={{ position: "absolute", inset: 0 }}>
-          {layers.map(({ path, visible }) => (
-            <Img
-              key={path}
-              src={staticFile(path)}
-              style={{
-                position: "absolute",
-                left: "50%",
-                top: `${(-crop.top / (crop.bottom - crop.top)) * 100}%`,
-                height: `${(1 / (crop.bottom - crop.top)) * 100}%`,
-                width: "auto",
-                maxWidth: "none",
-                opacity: visible ? 1 : 0,
-                transform: `translateX(-50%)${member.flip ? " scaleX(-1)" : ""}`,
-              }}
-            />
-          ))}
-        </div>
-      ) : (
-        <>
-          <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: fill, position: "relative" }}>
-            {[-1, 1].map((s) => (
-              <div key={s} style={{ position: "absolute", top: 58, left: 75 + s * 26 - 9, width: 18, height: 18, borderRadius: "50%", backgroundColor: t.boardInk }} />
-            ))}
-          </div>
-          <div style={{ width: 230, height: 190, borderRadius: "60px 60px 0 0", backgroundColor: fill, marginTop: 12 }} />
-        </>
-      )}
+      <CharacterArt member={member} mouthOpen={mouthOpen} emotion={emotion} />
     </div>
   );
 };

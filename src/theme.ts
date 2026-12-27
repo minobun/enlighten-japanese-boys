@@ -205,3 +205,31 @@ export const kaisetsu = {
   },
   idleOpacity: 0.6, // 話していないキャラの濃さ
 };
+
+// 解説フォーマットのサムネイル(docs/spec.md §16.9、YouTube の横長 1280x720)
+export const kaisetsuThumbnail = {
+  width: 1280,
+  height: 720,
+  accent: "#E0002A", // 大きな一言の1行目
+  ink: "#141822", // 2行目と帯の地
+  outline: "#FFFFFF", // 文字のふちどり
+  bandText: "#FFE24A",
+  cast: {
+    green: { background: "#CDE9C2", outline: "#2F7A2A" },
+    warm: { background: "#F3DFC6", outline: "#8A5A20" },
+    pink: { background: "#F7C9DB", outline: "#A83A66" },
+    blue: { background: "#C6DDF3", outline: "#24598F" },
+  },
+  split: "polygon(0 0, 27% 0, 53% 100%, 0 100%)", // 左の役の色で塗る範囲
+  margin: 40,
+  lineGap: 12,
+  lineWidth: 860,
+  replyWidth: 540,
+  maxFontSize: { line: 200, reply: 84, band: 76 },
+  stroke: { line: 30, reply: 16 },
+  reply: { left: 320, top: 470, transform: "rotate(-5deg)" },
+  band: { width: 900, height: 124 },
+  // 立ち絵の枠。cast[].crop の範囲がこの高さに合う
+  leftCharacter: { left: 0, top: 330, width: 210, height: 390 },
+  rightCharacter: { right: -44, top: 120, width: 300, height: 486 },
+};

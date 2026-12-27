@@ -8,6 +8,7 @@
     "zunda": { "name": "ずんだもん", "role": "boke", "speaker": 3, "speedScale": 1.25, "credit": "VOICEVOX:ずんだもん", "color": "green", "side": "left" },
     "metan": { "name": "四国めたん", "role": "explain", "speaker": 2, "speedScale": 1.2, "credit": "VOICEVOX:四国めたん", "color": "pink", "side": "right" }
   },
+  "thumbnail": { "lines": ["テスト", "一言よ"], "reply": "返しなのだ", "band": "テスト用の帯" },
   "chapters": [
     {
       "title": "第1章 テスト",

@@ -15,7 +15,7 @@ export const kaisetsuNarrationLines = (k: Kaisetsu): KaisetsuNarrationLine[] =>
     chapter.beats.flatMap((beat, b) =>
       beat.lines.map((line, l) => {
         const member = k.cast[line.who];
-        return { key: kaisetsuLineKey(c, b, l), text: line.text, speaker: member.speaker, speedScale: member.speedScale };
+        return { key: kaisetsuLineKey(c, b, l), text: line.speechText ?? line.text, speaker: member.speaker, speedScale: member.speedScale };
       }),
     ),
   );

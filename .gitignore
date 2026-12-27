@@ -28,3 +28,8 @@ public/character/*
 # item用イラスト(オーナーが用意する素材。README だけコミットする)
 public/illustrations/*
 !public/illustrations/README.md
+
+# 自作の汎用図解のみ同梱（ローカル素材とは分離）
+!public/illustrations/builtin/
+public/illustrations/builtin/*
+!public/illustrations/builtin/*.svg

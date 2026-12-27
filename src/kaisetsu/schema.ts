@@ -33,7 +33,8 @@ const lineSchema = z.object({
   who: z.string(),
   emotion: z.string().optional(), // 立ち絵の表情差分(例: "surprised")。ファイルが無ければ通常の顔
   se: kaisetsuSeSchema.optional(), // 台詞の先頭。指定したときだけ鳴らす
-  text: z.string(), // 読み上げ文。字幕にもこの文を出す(劇と同じく台詞と字幕は同じ文)
+  text: z.string(), // 字幕と、指定がない場合の読み上げ文
+  speechText: z.string().trim().min(1).optional(), // 漢字の誤読修正用。字幕は text のまま
 });
 
 // public/illustrations/ 内の利用許諾を確認済みの画像のみ。URL・絶対パス・親ディレクトリは禁止。
@@ -128,6 +129,8 @@ export const kaisetsuSchema = z
     credits: z.array(z.string()).optional(), // 立ち絵などの素材クレジット
     bgm: kaisetsuBgmSchema.optional(), // 無指定なら従来どおり音声のみ
     seVolume: z.number().min(0).max(1).optional(),
+    lineGapSec: z.number().min(0).max(1).optional(),
+    chapterGapSec: z.number().min(0).max(3).optional(),
     descriptionNotes: z.array(z.string()).optional(), // 製品情報等、章・出典とは別に概要欄へ出す
     references: z.array(z.string()).optional(), // 台詞で触れた研究や調査(概要欄の「参考」に出す)
     hashtags: z.array(z.string().regex(/^#[^\s#]+$/u)).max(8).optional(), // 未指定なら従来の恋愛向けハッシュタグ

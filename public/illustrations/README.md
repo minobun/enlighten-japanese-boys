@@ -115,3 +115,7 @@ title/big/points/quote/compareのどの板にも追加可能です。sideはrigh
 captionは任意。全体の縦横比を維持し、はみ出さないように収めます。板は次にboardを指定した区切りまで残るため、台詞の途中で画像を切り替えたいときはbeatを分けます。
 
 Studioでは未配置の画像を指定しても文字（画像のみならcaptionまたはalt）が表示されます。MP4・静止画を書き出す際は指定した画像が欠損していれば先にエラーとなります。自動ダウンロードは行わず、配布元の動画・商用利用・加工・クレジット条件を確認して素材を配置してください。
+
+### 同梱の汎用図解
+
+`builtin/face-attention.svg`、`builtin/hair.svg`、`builtin/mouth.svg`、`builtin/nose.svg`、`builtin/eyes.svg`、`builtin/skin.svg`、`builtin/mirror-check.svg` は本プロジェクトの自作図解。外部素材不要、台本の illustration.file で指定できます。注視の部位を示す模式図で、研究の実験画像・結果の可視化ではありません。

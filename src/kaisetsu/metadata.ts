@@ -25,7 +25,7 @@ export const buildKaisetsuLayout = (k: Kaisetsu, secondsOf: (key: string) => num
       let lineFrom = 0;
       const lines = beat.lines.map((_, l) => {
         const key = kaisetsuLineKey(c, b, l);
-        const durationInFrames = Math.ceil((secondsOf(key) + KAISETSU_LINE_GAP_SEC) * fps);
+        const durationInFrames = Math.ceil((secondsOf(key) + (k.lineGapSec ?? KAISETSU_LINE_GAP_SEC)) * fps);
         const layout = { key, from: lineFrom, durationInFrames };
         lineFrom += durationInFrames;
         return layout;
@@ -35,12 +35,29 @@ export const buildKaisetsuLayout = (k: Kaisetsu, secondsOf: (key: string) => num
       return layout;
     });
     const last = c === k.chapters.length - 1;
-    const durationInFrames = beatFrom + Math.ceil((last ? END_PADDING_SEC : KAISETSU_CHAPTER_GAP_SEC) * fps);
+    const durationInFrames = beatFrom + Math.ceil((last ? END_PADDING_SEC : (k.chapterGapSec ?? KAISETSU_CHAPTER_GAP_SEC)) * fps);
     const layout = { from: chapterFrom, durationInFrames, beats };
     chapterFrom += durationInFrames;
     return layout;
   });
   return { durationInFrames: Math.max(chapterFrom, 1), chapters };
+};
+
+// 全体フレームから現在の台詞を解決。章・beatのSequenceに立ち絵を置かない。
+export const activeKaisetsuLine = (k: Kaisetsu, layout: KaisetsuLayout, frame: number) => {
+  for (const [c, chapter] of layout.chapters.entries()) {
+    const chapterFrame = frame - chapter.from;
+    if (chapterFrame < 0 || chapterFrame >= chapter.durationInFrames) continue;
+    for (const [b, beat] of chapter.beats.entries()) {
+      const beatFrame = chapterFrame - beat.from;
+      if (beatFrame < 0 || beatFrame >= beat.durationInFrames) continue;
+      const l = beat.lines.findIndex(line =>
+        beatFrame >= line.from && beatFrame < line.from + line.durationInFrames);
+      return l < 0 ? undefined : k.chapters[c].beats[b].lines[l];
+    }
+    return undefined;
+  }
+  return undefined;
 };
 
 export type KaisetsuProps = Kaisetsu & { debugSafeArea: boolean; layout?: KaisetsuLayout };

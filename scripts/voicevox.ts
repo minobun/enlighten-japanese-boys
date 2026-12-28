@@ -6,7 +6,7 @@ import { defaultVoice } from "../src/schema";
 // 台詞ごとに話者を切り替えて VOICEVOX で合成する(劇 §15 と解説 §16 で共用)。
 // キャッシュの考え方は scripts/synthesize.ts と同じ(文・話者・声の設定のハッシュが同じなら作り直さない)
 
-export type VoiceLine = { key: string; text: string; speaker: number; speedScale?: number };
+export type VoiceLine = { key: string; text: string; speaker: number; speedScale?: number; prePhonemeLength?: number };
 
 const ENGINE_URL = process.env.VOICEVOX_URL ?? "http://localhost:50021";
 
@@ -44,7 +44,11 @@ export const synthesizeVoiceLines = async (audioDir: string, id: string, lines: 
   let engineChecked = false;
 
   for (const line of lines) {
-    const voice = { ...defaultVoice, ...(line.speedScale ? { speedScale: line.speedScale } : {}) };
+    const voice = {
+      ...defaultVoice,
+      ...(line.speedScale ? { speedScale: line.speedScale } : {}),
+      ...(line.prePhonemeLength !== undefined ? { prePhonemeLength: line.prePhonemeLength } : {}),
+    };
     const hash = createHash("sha256").update(JSON.stringify({ text: line.text, speaker: line.speaker, voice })).digest("hex");
     const wavPath = join(outDir, `${line.key}.wav`);
     next[line.key] = hash;

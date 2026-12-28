@@ -10,6 +10,8 @@ const castMemberSchema = z.object({
   role: z.enum(["boke", "explain"]), // boke: ボケ役 / explain: 解説しながら突っ込む役
   speaker: z.number().int(), // VOICEVOX の話者 ID
   speedScale: z.number().optional(),
+  // 声の前の無音(秒、話速で割られる)。話速を上げると頭の子音や SE と重なるので、その回だけ伸ばせるようにする。省略時は 0.1
+  prePhonemeLength: z.number().min(0).max(1.5).optional(),
   credit: z.string(), // 例: "VOICEVOX:ずんだもん"
   color: castColorSchema,
   side: z.enum(["left", "right"]),

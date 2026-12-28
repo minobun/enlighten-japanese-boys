@@ -6,6 +6,7 @@ export type KaisetsuNarrationLine = {
   text: string;
   speaker: number;
   speedScale?: number;
+  prePhonemeLength?: number;
 };
 
 export const kaisetsuLineKey = (c: number, b: number, l: number): string => `c${c + 1}_b${b + 1}_${l + 1}`;
@@ -15,7 +16,7 @@ export const kaisetsuNarrationLines = (k: Kaisetsu): KaisetsuNarrationLine[] =>
     chapter.beats.flatMap((beat, b) =>
       beat.lines.map((line, l) => {
         const member = k.cast[line.who];
-        return { key: kaisetsuLineKey(c, b, l), text: line.speechText ?? line.text, speaker: member.speaker, speedScale: member.speedScale };
+        return { key: kaisetsuLineKey(c, b, l), text: line.speechText ?? line.text, speaker: member.speaker, speedScale: member.speedScale, prePhonemeLength: member.prePhonemeLength };
       }),
     ),
   );

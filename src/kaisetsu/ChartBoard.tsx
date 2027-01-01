@@ -65,7 +65,14 @@ export const ChartBoard: React.FC<{ chart: KaisetsuChart }> = ({ chart }) => {
     ? single.filter((_, i) => i % Math.ceil(single.length / 7) === 0 || i === single.length - 1).map(point => point.x)
     : Array.from({ length: 5 }, (_, i) => domain.xMin + (domain.xMax - domain.xMin) * i / 4);
   const axisText = { fontFamily: fontFamily.jp, fill: t.boardInk, fontSize: 20 };
-  const legendWidth = (right - left) / Math.max(1, lines.length);
+  // 凡例は名前の長さに合わせて横に詰めて並べ、入りきらなければ文字を縮める(1項目 = 線36 + すき間10 + 名前 + 次までの余白24)
+  const legend = (() => {
+    const names = lines.map(line => columns(line.name ?? ""));
+    const fontSize = Math.min(20, Math.floor((1100 - 24 - left - lines.length * 70) / Math.max(1, names.reduce((a, b) => a + b, 0))));
+    const x: number[] = [];
+    names.reduce((at, cols) => { x.push(at); return at + 70 + cols * fontSize; }, left);
+    return { fontSize, x };
+  })();
   // 線の右端の値。近い値どうしが重ならないよう、上から順に最低 24 ずつ離す
   const endLabels = spreadLabels(lines.map((line, i) => {
     const last = line.points[line.points.length - 1];
@@ -98,13 +105,16 @@ export const ChartBoard: React.FC<{ chart: KaisetsuChart }> = ({ chart }) => {
       {multi && endLabels.map(label => (
         <text key={`end-${label.i}`} x={label.x + 12} y={label.y + 7} {...axisText} fill={seriesColor(label.i)} fontWeight={700}>{label.text}</text>
       ))}
-      {multi && lines.map((line, i) => (
-        <g key={`legend-${i}`}>
-          <line x1={left + legendWidth * i} x2={left + legendWidth * i + 36} y1={22} y2={22} stroke={seriesColor(i)} strokeWidth={5}
-            strokeDasharray={line.dashed ? "10 6" : undefined} />
-          <text x={left + legendWidth * i + 46} y={29} {...axisText} fontSize={Math.min(20, Math.floor((legendWidth - 56) / columns(line.name ?? "")))}>{line.name}</text>
-        </g>
-      ))}
+      {multi && lines.map((line, i) => {
+        const at = legend.x[i];
+        return (
+          <g key={`legend-${i}`}>
+            <line x1={at} x2={at + 36} y1={22} y2={22} stroke={seriesColor(i)} strokeWidth={5}
+              strokeDasharray={line.dashed ? "10 6" : undefined} />
+            <text x={at + 46} y={29} {...axisText} fontSize={legend.fontSize}>{line.name}</text>
+          </g>
+        );
+      })}
       {xTicks.map((value, i) => (
         <g key={i}>
           <line x1={x(value)} x2={x(value)} y1={bottom} y2={bottom + 6} stroke={t.boardInk} strokeWidth={2} />

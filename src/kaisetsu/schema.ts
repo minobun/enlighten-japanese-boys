@@ -120,16 +120,40 @@ const tableSchema = z.object({
   ...citationFields,
 });
 
+const chartPoints = z.array(z.object({
+  x: z.number().min(-1e12).max(1e12),
+  y: z.number().min(-1e12).max(1e12),
+})).min(2).max(121);
 const chartSchema = z.object({
   type: z.literal("chart"),
   heading: z.string().min(1).max(36),
   kind: z.enum(["bar", "line"]),
   xLabel: z.string().min(1).max(28),
   yLabel: z.string().min(1).max(28),
-  points: z.array(z.object({
-    x: z.number().min(-1e12).max(1e12),
-    y: z.number().min(-1e12).max(1e12),
-  })).min(2).max(121),
+  // 1本だけなら points。複数の線を重ねるときは series(line のみ、2〜4本)。どちらか片方を書く
+  points: chartPoints.optional(),
+  series: z.array(z.object({
+    name: z.string().min(1).max(16), // 凡例に出す名前
+    points: chartPoints,
+    dashed: z.boolean().optional(), // 点線で描く
+  })).min(2).max(4).optional(),
+  illustration: z.never().optional(),
+  ...citationFields,
+});
+
+// 円グラフ(ドーナツ)。groups は横に並べる円(1〜3個)。割合は value から計算して表示する
+const pieSchema = z.object({
+  type: z.literal("pie"),
+  heading: z.string().min(1).max(36),
+  note: z.string().min(1).max(60).optional(), // 板の下に小さく出す一言(計算の仕方など)
+  groups: z.array(z.object({
+    label: z.string().min(1).max(16), // 円の上に出す名前(例: 会社名)
+    slices: z.array(z.object({
+      label: z.string().min(1).max(12),
+      value: z.number().positive().max(1e15),
+      highlight: z.boolean().optional(), // 太字と縁どりで強調する
+    })).min(2).max(9),
+  })).min(1).max(3),
   illustration: z.never().optional(),
   ...citationFields,
 });
@@ -157,6 +181,7 @@ const boardSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("illustration"), illustration: illustrationSchema, caption: z.string().optional(), ...citationFields }),
   tableSchema,
   chartSchema,
+  pieSchema,
 ]);
 
 const beatSchema = z.object({
@@ -264,11 +289,22 @@ export const kaisetsuSchema = z
         }
         if (beat.board?.type === "chart") {
           const chart = beat.board;
-          if (chart.kind === "bar" && chart.points.length > 30) {
-            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "points"], message: "棒グラフは30点まで。必要なら別の板に分けるのだ" });
+          const path = ["chapters", c, "beats", b, "board"];
+          if ((chart.points ? 1 : 0) + (chart.series ? 1 : 0) !== 1) {
+            ctx.addIssue({ code: "custom", path, message: "グラフは points か series のどちらか片方を書くのだ" });
           }
-          if (chart.points.some((point, i) => i > 0 && point.x <= chart.points[i - 1].x)) {
-            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "points"], message: "xの値は重複せず昇順に並べるのだ" });
+          if (chart.series && chart.kind !== "line") {
+            ctx.addIssue({ code: "custom", path: [...path, "series"], message: "複数の系列は折れ線(kind: line)だけなのだ" });
+          }
+          if (chart.kind === "bar" && chart.points && chart.points.length > 30) {
+            ctx.addIssue({ code: "custom", path: [...path, "points"], message: "棒グラフは30点まで。必要なら別の板に分けるのだ" });
+          }
+          const lines = chart.series ? chart.series.map((s, i) => ({ points: s.points, path: [...path, "series", i, "points"] }))
+            : chart.points ? [{ points: chart.points, path: [...path, "points"] }] : [];
+          for (const line of lines) {
+            if (line.points.some((point, i) => i > 0 && point.x <= line.points[i - 1].x)) {
+              ctx.addIssue({ code: "custom", path: line.path, message: "xの値は重複せず昇順に並べるのだ" });
+            }
           }
         }
         beat.lines.forEach((line, l) => {
@@ -289,6 +325,7 @@ export type KaisetsuBoard = z.infer<typeof boardSchema>;
 export type KaisetsuCastMember = z.infer<typeof castMemberSchema>;
 export type KaisetsuCitation = z.infer<typeof citationSchema>;
 export type KaisetsuChart = z.infer<typeof chartSchema>;
+export type KaisetsuPie = z.infer<typeof pieSchema>;
 
 export const citationLabel = (citation: KaisetsuCitation): string =>
   [citation.title, citation.date, citation.page].filter(Boolean).join(" ｜ ");

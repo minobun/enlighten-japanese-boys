@@ -13,7 +13,7 @@ import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
 import { citationLabel, citationScreenUrl } from "./schema";
 import { MovingIllustration, type BoardClock } from "./MovingIllustration";
-import { ChartBoard } from "./ChartBoard";
+import { ChartBoard, PieBoard } from "./ChartBoard";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
 // 上に板(題・実話の一言・大きな一言・箇条書き・NGとOK)、下の左右にボケ役と解説役、その間に字幕。
@@ -55,6 +55,14 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
         <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
         <ChartBoard chart={board} />
+      </div>
+    );
+  }
+  if (board.type === "pie") {
+    return (
+      <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
+        <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
+        <PieBoard pie={board} />
       </div>
     );
   }

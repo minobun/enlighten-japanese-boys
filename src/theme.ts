@@ -204,6 +204,12 @@ export const kaisetsu = {
     characterImageHeight: 440, // 立ち絵を見せる枠の高さ(胸から上を、下端を画面下に合わせて見せる)
   },
   idleOpacity: 0.6, // 話していないキャラの濃さ
+  // グラフ(折れ線の系列・円グラフの区切り)の色。並べた順に使う
+  chart: {
+    grid: "#C5CCD3",
+    palette: ["#2C718E", "#D9822B", "#5A9E4B", "#8E5CA8", "#C4455A", "#4F6D8F", "#B59A2E", "#6FA6B8", "#9A8F84"],
+    sliceGap: "#F2F0EA", // 区切りの間のすき間(板の色と同じ)
+  },
 };
 
 // 解説フォーマットのサムネイル(docs/spec.md §16.9、YouTube の横長 1280x720)

@@ -136,7 +136,17 @@ const chartSchema = z.object({
     name: z.string().min(1).max(16), // 凡例に出す名前
     points: chartPoints,
     dashed: z.boolean().optional(), // 点線で描く
+    color: z.number().int().min(0).max(8).optional(), // 色(kaisetsu.chart.palette の番号)。同じ会社は板をまたいで同じ番号にする
   })).min(2).max(4).optional(),
+  color: z.number().int().min(0).max(8).optional(), // points で描く1本のグラフの色の番号
+  yMin: z.number().optional(), // 折れ線だけ。縦軸をこの値から始める(0から始めないときは note にそう書く)
+  note: z.string().min(1).max(60).optional(), // 板の下に小さく出す一言(計算の仕方・区分の変わり目など)
+  // 注目する点(最大3つ)。series は線の番号(0始まり、1本なら省略)、x はその線にある点の x
+  marks: z.array(z.strictObject({
+    series: z.number().int().min(0).optional(),
+    x: z.number(),
+    text: z.string().min(1).max(16),
+  })).max(3).optional(),
   illustration: z.never().optional(),
   ...citationFields,
 });
@@ -152,10 +162,12 @@ const barsSchema = z.object({
   decimals: z.number().int().min(0).max(2).optional(),
   signed: z.boolean().optional(),
   series: z.array(z.string().min(1).max(16)).min(2).max(3).optional(), // 凡例に出す名前
+  seriesColors: z.array(z.number().int().min(0).max(8)).min(2).max(3).optional(), // series ごとの色の番号
   items: z.array(z.object({
     label: z.string().min(1).max(14),
     values: z.array(z.number().min(-1e12).max(1e12)).min(1).max(3),
     highlight: z.boolean().optional(),
+    color: z.number().int().min(0).max(8).optional(), // series が無いときの棒の色の番号(会社ごとにそろえる)
   })).min(2).max(6),
   illustration: z.never().optional(),
   ...citationFields,
@@ -322,6 +334,15 @@ export const kaisetsuSchema = z
           }
           const lines = chart.series ? chart.series.map((s, i) => ({ points: s.points, path: [...path, "series", i, "points"] }))
             : chart.points ? [{ points: chart.points, path: [...path, "points"] }] : [];
+          if (chart.yMin !== undefined && (chart.kind !== "line" || lines.some(line => line.points.some(point => point.y < chart.yMin!)))) {
+            ctx.addIssue({ code: "custom", path: [...path, "yMin"], message: "yMin は折れ線だけ、すべての値より小さくするのだ" });
+          }
+          (chart.marks ?? []).forEach((mark, m) => {
+            const line = lines[mark.series ?? 0];
+            if (chart.kind !== "line" || !line || !line.points.some(point => point.x === mark.x)) {
+              ctx.addIssue({ code: "custom", path: [...path, "marks", m], message: "印は折れ線の、ある点の x に付けるのだ" });
+            }
+          });
           for (const line of lines) {
             if (line.points.some((point, i) => i > 0 && point.x <= line.points[i - 1].x)) {
               ctx.addIssue({ code: "custom", path: line.path, message: "xの値は重複せず昇順に並べるのだ" });
@@ -331,6 +352,9 @@ export const kaisetsuSchema = z
         if (beat.board?.type === "bars") {
           const bars = beat.board;
           const count = bars.series?.length ?? 1;
+          if (bars.seriesColors && bars.seriesColors.length !== (bars.series?.length ?? 0)) {
+            ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "seriesColors"], message: "seriesColors は series と同じ数にするのだ" });
+          }
           bars.items.forEach((item, i) => {
             if (item.values.length !== count) {
               ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "items", i, "values"], message: "棒の数は series の数(無ければ1本)にそろえるのだ" });

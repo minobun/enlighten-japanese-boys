@@ -21,7 +21,10 @@ export const TimelineBoard: React.FC<{ timeline: KaisetsuTimeline; frame?: numbe
   const range = { from: rFrom.from + (rNow.from - rFrom.from) * m, to: rFrom.to + (rNow.to - rFrom.to) * m };
   // 文字の段は、描き終わった形(今の板の範囲)で決める。動いている間は点の位置だけを今の範囲で描く
   const placed = layoutTimeline(timeline.events, rNow);
-  const isOld = (i: number) => !!from?.events.some(old => sameTimelineEvent(timeline.events[i], old, laneLabel, prevLabel));
+  const placedFrom = from ? layoutTimeline(from.events, rFrom) : [];
+  // 前の板にもあったできごとの、前の板での置き場所(段と文字の位置)。範囲が動く間に、そこから今の置き場所へ動かす
+  const oldOf = (i: number) => placedFrom.find(old => sameTimelineEvent(timeline.events[i], old, laneLabel, prevLabel));
+  const isOld = (i: number) => oldOf(i) !== undefined;
   // 新しいできごとだけ、年の順に番号を振って順に出す(前の板から続くときは、範囲が動き終わってから)
   const fresh = placed.filter(p => !isOld(p.index)).sort((a, b) => a.order - b.order);
   const start = from ? 1 : 0;
@@ -70,16 +73,18 @@ export const TimelineBoard: React.FC<{ timeline: KaisetsuTimeline; frame?: numbe
         if (k <= 0) return null;
         const y = timelineLaneY(p.lane, timeline.lanes.length);
         const x = timelineX(p.year, range);
-        // 文字の位置も、点と同じだけ横に動かす(描き終わった形では placed の位置になる)
-        const labelX = p.labelX + (x - p.x);
-        const row = Math.max(0, p.row);
+        // 文字の位置も、点と同じだけ横に動かす(描き終わった形では placed の位置になる)。
+        // 前の板からあるできごとは、段と文字の位置を前の置き場所から今の置き場所へ動かす
+        const old = oldOf(p.index);
+        const row = old ? Math.max(0, old.row) + (Math.max(0, p.row) - Math.max(0, old.row)) * m : Math.max(0, p.row);
+        const labelX = old ? timelineX(old.year, range) + (old.labelX - old.x) + ((p.labelX - p.x) - (old.labelX - old.x)) * m : p.labelX + (x - p.x);
         const baseline = y - 20 - row * rowGap;
         const shown = Math.max(0, Math.min(1, (k - 0.3) / 0.7));
         const c = laneColor(p.lane);
         const [year, ...rest] = timelineLabel(p).split(" ");
         return (
           <g key={`event-${p.index}`}>
-            {row > 0 && <line x1={x} x2={x} y1={y - 8} y2={baseline + 6} stroke={c} strokeWidth={2} opacity={shown} />}
+            {row > 0.01 && <line x1={x} x2={x} y1={y - 8} y2={baseline + 6} stroke={c} strokeWidth={2} opacity={shown} />}
             <circle cx={x} cy={y} r={(p.highlight ? 11 : 8) * smooth(Math.min(1, k * 1.4))} fill={c} />
             {p.highlight && <circle cx={x} cy={y} r={17} fill="none" stroke={c} strokeWidth={4} opacity={shown} />}
             <text x={labelX} y={baseline} textAnchor="middle" fontSize={fontSize} fontWeight={p.highlight ? 700 : 400} {...text} {...halo}

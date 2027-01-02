@@ -165,7 +165,7 @@ export const ChartBoard: React.FC<{ chart: KaisetsuChart; frame?: number; from?:
   let ends = spreadLabels(drawn.filter(d => d.reach > 0).map(d => ({ i: d.i, x: x(d.last.x), y: y(d.last.y), text: d.text, reach: d.reach, old: d.old })), gap);
   const over = Math.max(0, ...ends.map(e => e.y - (bottom + 4)));
   if (over > 0) ends = ends.map(e => ({ ...e, y: Math.max(top + 8, e.y - over) }));
-  const colorOf = (i: number) => seriesColor(chart.series?.[i]?.color ?? i);
+  const colorOf = (i: number) => seriesColor(chart.series?.[i]?.color ?? (chart.series ? i : chart.color ?? i));
   const marks = (chart.marks ?? []).map(mark => {
     const d = drawn[mark.series ?? 0];
     const point = d?.points.find(p => p.x === mark.x);

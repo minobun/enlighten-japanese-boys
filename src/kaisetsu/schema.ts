@@ -138,6 +138,7 @@ const chartSchema = z.object({
     dashed: z.boolean().optional(), // 点線で描く
     color: z.number().int().min(0).max(8).optional(), // 色(kaisetsu.chart.palette の番号)。同じ会社は板をまたいで同じ番号にする
   })).min(2).max(4).optional(),
+  color: z.number().int().min(0).max(8).optional(), // points で描く1本のグラフの色の番号
   yMin: z.number().optional(), // 折れ線だけ。縦軸をこの値から始める(0から始めないときは note にそう書く)
   note: z.string().min(1).max(60).optional(), // 板の下に小さく出す一言(計算の仕方・区分の変わり目など)
   // 注目する点(最大3つ)。series は線の番号(0始まり、1本なら省略)、x はその線にある点の x

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import raw from "./fixtures/kaisetsu-dummy.json";
-import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuBars, type KaisetsuChart, type KaisetsuPie } from "../src/kaisetsu/schema";
+import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuBars, type KaisetsuChart, type KaisetsuPie, type KaisetsuTimeline } from "../src/kaisetsu/schema";
+import { layoutTimeline, sameTimelineEvent, timelineLabel, timelineRange, timelineTicks } from "../src/kaisetsu/timeline";
 import { barDecimals, barsDomain, chartAxis, chartDomain, fitFont, chartLines, clipLine, countUp, formatBarValue, pieShares, revealProgress } from "../src/kaisetsu/ChartBoard";
 import { buildKaisetsuDescription } from "../scripts/kaisetsu";
 import { buildKaisetsuLayout, canMorphBoards, sameBoardExceptHighlight } from "../src/kaisetsu/metadata";
@@ -176,4 +177,36 @@ test("見出しや注は改行させず、1行に収まる大きさにする", (
   assert.equal(fitFont("短い見出し", 42, 1232), 42);
   assert.equal(fitFont("あ".repeat(36), 42, 1232), 34);
   assert.equal(fitFont("ABCDEFGHIJ", 30, 120), 20);
+});
+
+const timeline = { type: "timeline", heading: "3社の出発点", lanes: [{ label: "A社", color: 0 }, { label: "B社", color: 1 }], events: [
+  { lane: 0, year: 1922, text: "糸の会社を創業" }, { lane: 1, year: 1955, text: "創業", highlight: true }, { lane: 0, year: 1931, text: "今の会社を設立" },
+] };
+test("年表は年の順に出し、近い年の文字は段をずらし、積めないほど混んだら止める", () => {
+  const board = loadKaisetsu(withBoards([timeline])).chapters[0].beats[0].board as KaisetsuTimeline;
+  assert.deepEqual(timelineRange(board.events), { from: 1910, to: 1960 });
+  assert.deepEqual(timelineTicks({ from: 1910, to: 2030 }), [1920, 1940, 1960, 1980, 2000, 2020]);
+  const placed = layoutTimeline(board.events);
+  assert.deepEqual(placed.map(p => p.order), [0, 2, 1]);
+  assert.equal(placed[0].row, 0);
+  assert.equal(placed[2].row, 1); // 9年差で文字が重なるので1段上へ
+  assert.equal(timelineLabel(board.events[1]), "1955 創業");
+  for (const bad of [
+    { ...timeline, events: [{ lane: 2, year: 1950, text: "行がない" }] },
+    { ...timeline, events: [...timeline.events, timeline.events[0]] },
+    { ...timeline, lanes: [{ label: "とても長い会社の名前" }] },
+    { ...timeline, events: [1950, 1951, 1952, 1953].map(year => ({ lane: 0, year, text: "近い年のできごと" })) },
+    { ...timeline, illustration: { file: "a.png", alt: "a" } },
+  ]) assert.throws(() => loadKaisetsu(withBoards([bad])));
+});
+
+test("同じ行の年表を続けると形を変えてつなぎ、強調だけ替わった年表は出し直さない", () => {
+  const more = { ...timeline, heading: "そのあと", events: [...timeline.events, { lane: 1, year: 1959, text: "勉強部屋" }] };
+  const [a, b, c] = loadKaisetsu(withBoards([timeline, more, { ...timeline, lanes: [{ label: "C社" }, { label: "B社" }] }])).chapters[0].beats.map(beat => beat.board!);
+  assert.ok(canMorphBoards(a, b));
+  assert.ok(!canMorphBoards(a, c));
+  const moved = { ...timeline, events: timeline.events.map(e => ({ ...e, highlight: e.lane === 0 })) };
+  assert.ok(sameBoardExceptHighlight(a, loadKaisetsu(withBoards([moved])).chapters[0].beats[0].board!));
+  assert.ok(sameTimelineEvent(timeline.events[0], timeline.events[0], l => ["A社", "B社"][l], l => ["A社", "B社"][l]));
+  assert.ok(!sameTimelineEvent(timeline.events[0], timeline.events[0], l => ["A社", "B社"][l], l => ["C社", "B社"][l]));
 });

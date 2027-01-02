@@ -14,6 +14,7 @@ import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } f
 import { citationLabel, citationScreenUrl } from "./schema";
 import { MovingIllustration, type BoardClock } from "./MovingIllustration";
 import { BarsBoard, ChartBoard, columns, fitFont, PieBoard, revealProgress } from "./ChartBoard";
+import { TimelineBoard } from "./TimelineBoard";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
 // 上に板(題・実話の一言・大きな一言・箇条書き・NGとOK)、下の左右にボケ役と解説役、その間に字幕。
@@ -44,7 +45,7 @@ const boardBox: CSSProperties = {
 
 type TextBoard = Exclude<KaisetsuBoard, { type: "illustration" }>;
 // frame は板が出てからのフレーム。表の行とグラフはこれで順に出す(渡さなければ出し終わった形)
-// from は前の板。折れ線どうし・横棒どうしなら、そこから形を変えてつなげる(見出しだけフェードで替える)
+// from は前の板。折れ線どうし・横棒どうし・年表どうしなら、そこから形を変えてつなげる(見出しだけフェードで替える)
 const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean; frame?: number; from?: KaisetsuBoard }> = ({ board, compact = false, inner = false, frame, from }) => {
   // 表・グラフの見出しは、どの板でも左そろえの1行で、同じ高さに置く(板が替わっても位置が動かない)。
   // 長いときは改行せずに文字を小さくする。前の板からつなげるときは、文字が替わったときだけフェードで替える
@@ -88,6 +89,15 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
         {headRow(board.heading, board.unit)}
         <BarsBoard bars={board} frame={frame} from={from?.type === "bars" ? from : undefined} />
+      </div>
+    );
+  }
+  if (board.type === "timeline") {
+    return (
+      <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
+        {headRow(board.heading)}
+        <TimelineBoard timeline={board} frame={frame} from={from?.type === "timeline" ? from : undefined} />
+        {board.note && <div style={{ ...jp, fontSize: fitFont(board.note, 22, 1200), color: t.boardMute, flexShrink: 0, whiteSpace: "nowrap", width: "100%", textAlign: "left" }}>{board.note}</div>}
       </div>
     );
   }

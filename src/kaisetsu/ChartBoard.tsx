@@ -74,7 +74,10 @@ const formatTick = (value: number): string => {
 };
 
 // 全角を1、半角を0.6とした文字幅
-const columns = (text: string) => Array.from(text).reduce((sum, ch) => sum + (/[\x20-\x7e]/.test(ch) ? 0.6 : 1), 0);
+export const columns = (text: string) => Array.from(text).reduce((sum, ch) => sum + (/[\x20-\x7e]/.test(ch) ? 0.6 : 1), 0);
+// 1行に収まる文字の大きさ。max より大きくせず、幅 width に収まるまで小さくする(改行させない)
+export const fitFont = (text: string, max: number, width: number): number =>
+  Math.max(1, Math.min(max, Math.floor(width / Math.max(1, columns(text)))));
 
 const seriesColor = (i: number) => t.chart.palette[i % t.chart.palette.length];
 
@@ -291,7 +294,7 @@ export const PieBoard: React.FC<{ pie: KaisetsuPie; frame?: number }> = ({ pie, 
           </g>
         );
       })}
-      {pie.note && <text x={W / 2} y={H - 6} textAnchor="middle" fontSize={20} fill={t.boardMute} fontFamily={fontFamily.jp}>{pie.note}</text>}
+      {pie.note && <text x={W / 2} y={H - 6} textAnchor="middle" fontSize={fitFont(pie.note, 20, W - 20)} fill={t.boardMute} fontFamily={fontFamily.jp}>{pie.note}</text>}
     </svg>
   );
 };
@@ -377,7 +380,7 @@ export const BarsBoard: React.FC<{ bars: KaisetsuBars; frame?: number; from?: Ka
           </g>
         );
       })}
-      {bars.note && <text x={W / 2} y={H - 8} textAnchor="middle" fontSize={20} fill={t.boardMute} fontFamily={fontFamily.jp}>{bars.note}</text>}
+      {bars.note && <text x={W / 2} y={H - 8} textAnchor="middle" fontSize={fitFont(bars.note, 20, W - 20)} fill={t.boardMute} fontFamily={fontFamily.jp}>{bars.note}</text>}
     </svg>
   );
 };

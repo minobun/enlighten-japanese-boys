@@ -13,7 +13,7 @@ import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
 import { citationLabel, citationScreenUrl } from "./schema";
 import { MovingIllustration, type BoardClock } from "./MovingIllustration";
-import { BarsBoard, ChartBoard, PieBoard, revealProgress } from "./ChartBoard";
+import { BarsBoard, ChartBoard, columns, fitFont, PieBoard, revealProgress } from "./ChartBoard";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
 // 上に板(題・実話の一言・大きな一言・箇条書き・NGとOK)、下の左右にボケ役と解説役、その間に字幕。
@@ -46,7 +46,20 @@ type TextBoard = Exclude<KaisetsuBoard, { type: "illustration" }>;
 // frame は板が出てからのフレーム。表の行とグラフはこれで順に出す(渡さなければ出し終わった形)
 // from は前の板。折れ線どうし・横棒どうしなら、そこから形を変えてつなげる(見出しだけフェードで替える)
 const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean; frame?: number; from?: KaisetsuBoard }> = ({ board, compact = false, inner = false, frame, from }) => {
-  const heading = (text: string) => from ? <FadeIn>{text}</FadeIn> : text;
+  // 表・グラフの見出しは、どの板でも左そろえの1行で、同じ高さに置く(板が替わっても位置が動かない)。
+  // 長いときは改行せずに文字を小さくする。前の板からつなげるときは、文字が替わったときだけフェードで替える
+  const headMax = inner ? 34 : 42;
+  const headRow = (text: string, unit?: string, width = inner ? 1220 : 1232) => {
+    const unitWidth = unit ? columns(unit) * 22 + 16 : 0;
+    const size = fitFont(text, headMax, width - unitWidth);
+    const changed = from && "heading" in from && from.heading !== text;
+    return (
+      <div style={{ ...jp, width: "100%", height: Math.round(headMax * 1.2), flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, whiteSpace: "nowrap" }}>
+        <div style={{ fontSize: size, textAlign: "left", lineHeight: 1.2 }}>{changed ? <FadeIn>{text}</FadeIn> : text}</div>
+        {unit && <div style={{ color: t.boardMute, fontSize: 22, flexShrink: 0 }}>{unit}</div>}
+      </div>
+    );
+  };
   const box: CSSProperties = compact
     ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0, padding: "18px 12px" }
     : inner
@@ -56,16 +69,16 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
   if (board.type === "chart") {
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
-        <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{heading(board.heading)}</div>
+        {headRow(board.heading)}
         <ChartBoard chart={board} frame={frame} from={from?.type === "chart" ? from : undefined} />
-        {board.note && <div style={{ ...jp, fontSize: 20, color: t.boardMute, flexShrink: 0 }}>{board.note}</div>}
+        {board.note && <div style={{ ...jp, fontSize: fitFont(board.note, 22, 1200), color: t.boardMute, flexShrink: 0, whiteSpace: "nowrap", width: "100%", textAlign: "left" }}>{board.note}</div>}
       </div>
     );
   }
   if (board.type === "pie") {
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
-        <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
+        {headRow(board.heading)}
         <PieBoard pie={board} frame={frame} />
       </div>
     );
@@ -73,10 +86,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
   if (board.type === "bars") {
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
-        <div style={{ ...jp, width: "100%", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16, flexShrink: 0 }}>
-          <div style={{ fontSize: inner ? 34 : 42, textAlign: "left", lineHeight: 1.12 }}>{heading(board.heading)}</div>
-          {board.unit && <div style={{ color: t.boardMute, fontSize: 22, flexShrink: 0 }}>{board.unit}</div>}
-        </div>
+        {headRow(board.heading, board.unit)}
         <BarsBoard bars={board} frame={frame} from={from?.type === "bars" ? from : undefined} />
       </div>
     );
@@ -84,17 +94,17 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
   if (board.type === "table") {
     const maxLength = Math.max(...board.columns.map(s => s.length), ...board.rows.flat().map(s => s.length));
     const cellFont = board.columns.length === 4 || maxLength > 16 || board.rows.length >= 4 ? 30 : 39;
-    const font = inner ? Math.min(cellFont, board.rows.length >= 4 ? 26 : 34) : cellFont;
+    // セルは改行しない。いちばん長い中身が各列に収まるまで、文字を小さくする
+    const widest = board.columns.map((column, c) => Math.max(columns(column), ...board.rows.map(row => columns(row[c] ?? ""))));
+    const fitted = Math.floor((inner ? 1180 : 1190) - widest.length * 28) / widest.reduce((a, b) => a + b, 0);
+    const font = Math.floor(Math.min(inner ? Math.min(cellFont, board.rows.length >= 4 ? 26 : 34) : cellFont, fitted));
     return (
       <div style={{ ...box, padding: inner ? "8px 22px" : "24px 58px", gap: inner ? 10 : 16 }}>
-        <div style={{ ...jp, width: "100%", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16 }}>
-          <div style={{ fontSize: inner ? 34 : 42, textAlign: "left", lineHeight: 1.12 }}>{board.heading}</div>
-          {board.unit && <div style={{ color: t.boardMute, fontSize: 22, flexShrink: 0 }}>{board.unit}</div>}
-        </div>
-        <table style={{ ...jp, width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: font, lineHeight: 1.15, textAlign: "left" }}>
+        {headRow(board.heading, board.unit, inner ? 1212 : 1204)}
+        <table style={{ ...jp, width: "100%", tableLayout: "auto", whiteSpace: "nowrap", borderCollapse: "collapse", fontSize: font, lineHeight: 1.15, textAlign: "left" }}>
           <thead>
             <tr>{board.columns.map((column, i) => (
-              <th key={i} scope="col" style={{ backgroundColor: t.chip, color: color.paper, padding: "10px 14px", overflowWrap: "anywhere", textAlign: i === 0 ? "left" : "right" }}>{column}</th>
+              <th key={i} scope="col" style={{ backgroundColor: t.chip, color: color.paper, padding: "10px 14px", textAlign: i === 0 ? "left" : "right" }}>{column}</th>
             ))}</tr>
           </thead>
           <tbody>
@@ -102,7 +112,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
               <tr key={r} style={{ backgroundColor: board.highlightRow === r ? "#D6EBD0" : r % 2 === 0 ? "#FFFFFF" : "#E2E5E8",
                 opacity: revealProgress(frame, r, 0.2, 0.3), transform: `translateY(${(1 - revealProgress(frame, r, 0.2, 0.3)) * 4}px)` }}>
                 {row.map((cell, c) => (
-                  <td key={c} style={{ padding: "8px 14px", borderBottom: "1px solid #C9CED3", overflowWrap: "anywhere", textAlign: c === 0 ? "left" : "right", fontVariantNumeric: "tabular-nums" }}>{cell}</td>
+                  <td key={c} style={{ padding: "8px 14px", borderBottom: "1px solid #C9CED3", textAlign: c === 0 ? "left" : "right", fontVariantNumeric: "tabular-nums" }}>{cell}</td>
                 ))}
               </tr>
             ))}
@@ -132,9 +142,13 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
   }
   if (board.type === "big") {
     const tone = board.tone === "prohibit" ? color.prohibit : board.tone === "instruct" ? color.instruct : t.boardInk;
+    // 1行に収まるなら改行させない(半分の大きさまで縮める)。それでも長い文や、台本の改行がある文だけ折り返す
+    const base = size(t.fontSize.big), width = compact ? 680 : 1180;
+    const oneLine = !board.text.includes("\n") && columns(board.text) * base * 0.5 <= width;
+    const bigFont = oneLine ? fitFont(board.text, base, width) : base;
     return (
       <div style={box}>
-        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: size(t.fontSize.big), lineHeight: 1.25, color: tone }}>{board.text}</div>
+        <div style={{ ...jp, fontWeight: fontWeight.black, fontSize: bigFont, lineHeight: 1.25, color: tone, whiteSpace: oneLine ? "nowrap" : "pre-line" }}>{board.text}</div>
       </div>
     );
   }

@@ -18,18 +18,19 @@ export type KaisetsuLayout = { durationInFrames: number; chapters: KaisetsuChapt
 
 // 表・グラフで、強調(表の highlightRow、棒や円の highlight)だけがちがう板なら true。
 // そのときは板をフェードし直さず、グラフも描き直さずに強調だけを替える
-const CONTINUING_TYPES = new Set(["table", "chart", "pie", "bars"]);
+const CONTINUING_TYPES = new Set(["table", "chart", "pie", "bars", "timeline"]);
 export const sameBoardExceptHighlight = (a: KaisetsuBoard, b: KaisetsuBoard): boolean => {
   if (a.type !== b.type || !CONTINUING_TYPES.has(a.type)) return false;
   const strip = (board: KaisetsuBoard) => JSON.stringify(board, (key, value) => key === "highlight" || key === "highlightRow" ? undefined : value);
   return strip(a) === strip(b);
 };
 
-// 前の板から形を変えてつなげられる組み合わせ(折れ線どうし、棒の本数が同じ横棒どうし)。
+// 前の板から形を変えてつなげられる組み合わせ(折れ線どうし、棒の本数が同じ横棒どうし、行の名前が同じ年表どうし)。
 // このときは板をフェードし直さず、同じ名前の線や項目を前の値から次の値へ動かす
 export const canMorphBoards = (a: KaisetsuBoard, b: KaisetsuBoard): boolean =>
   (a.type === "chart" && b.type === "chart" && a.kind === "line" && b.kind === "line") ||
-  (a.type === "bars" && b.type === "bars" && (a.series?.length ?? 1) === (b.series?.length ?? 1));
+  (a.type === "bars" && b.type === "bars" && (a.series?.length ?? 1) === (b.series?.length ?? 1)) ||
+  (a.type === "timeline" && b.type === "timeline" && a.lanes.map(l => l.label).join("\n") === b.lanes.map(l => l.label).join("\n"));
 
 // 同じ話者の台詞が続くとき(前の区切りの最後の行も含む)は true。
 // 字幕の枠を台詞ごとにフェードし直すと、同じ人が話し続けているのに枠が跳ねて見えるため、

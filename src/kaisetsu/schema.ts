@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { layoutTimeline } from "./timeline";
 
 // 解説フォーマット(docs/spec.md §16)。ボケ役と解説役の掛け合いで、実話を1つずつ章にして解説する横長の長尺動画。
 // 新しい回は content/private/*.json(実話を含むのでコミットしない)を書くだけで作れる。章ごとのレイアウトは書かない
@@ -190,6 +191,26 @@ const pieSchema = z.object({
   ...citationFields,
 });
 
+// 年表。lanes(会社など1〜3本)を上から並べ、events を年の位置に点と「年 文字」で出す。
+// 年の順に1つずつ出す。同じ lanes の年表を続けて置くと、前からあるできごとは残して新しいものだけ足す
+const timelineSchema = z.object({
+  type: z.literal("timeline"),
+  heading: z.string().min(1).max(36),
+  lanes: z.array(z.strictObject({
+    label: z.string().min(1).max(7), // 行の左に出す名前(例: 会社名)
+    color: z.number().int().min(0).max(8).optional(), // kaisetsu.chart.palette の番号。同じ会社は板をまたいで同じ番号にする
+  })).min(1).max(3),
+  events: z.array(z.strictObject({
+    lane: z.number().int().min(0), // lanes の番号(0始まり)
+    year: z.number().int().min(1000).max(3000),
+    text: z.string().min(1).max(12), // 年のあとに出す短い文字
+    highlight: z.boolean().optional(), // 太字と輪で強調する
+  })).min(1).max(12),
+  note: z.string().min(1).max(60).optional(), // 板の下に小さく出す一言
+  illustration: z.never().optional(),
+  ...citationFields,
+});
+
 const pointFields = {
   heading: z.string().optional(),
   items: z.array(z.string()).min(1).max(4),
@@ -215,6 +236,7 @@ const boardSchema = z.discriminatedUnion("type", [
   chartSchema,
   pieSchema,
   barsSchema,
+  timelineSchema,
 ]);
 
 const beatSchema = z.object({
@@ -361,6 +383,26 @@ export const kaisetsuSchema = z
             }
           });
         }
+        if (beat.board?.type === "timeline") {
+          const timeline = beat.board;
+          const path = ["chapters", c, "beats", b, "board"];
+          const seen = new Set<string>();
+          timeline.events.forEach((event, e) => {
+            if (event.lane >= timeline.lanes.length) {
+              ctx.addIssue({ code: "custom", path: [...path, "events", e, "lane"], message: "lane は lanes の範囲の番号にするのだ" });
+            }
+            const key = `${event.lane}/${event.year}/${event.text}`;
+            if (seen.has(key)) ctx.addIssue({ code: "custom", path: [...path, "events", e], message: "同じできごとが2回あるのだ" });
+            seen.add(key);
+          });
+          if (timeline.events.every(event => event.lane < timeline.lanes.length)) {
+            layoutTimeline(timeline.events).forEach((placed, e) => {
+              if (placed.row < 0) {
+                ctx.addIssue({ code: "custom", path: [...path, "events", e], message: "近い年のできごとが多くて文字が重なるのだ。文字を短くするか、板を分けるのだ" });
+              }
+            });
+          }
+        }
         beat.lines.forEach((line, l) => {
           if (!k.cast[line.who]) {
             ctx.addIssue({
@@ -381,6 +423,7 @@ export type KaisetsuCitation = z.infer<typeof citationSchema>;
 export type KaisetsuChart = z.infer<typeof chartSchema>;
 export type KaisetsuPie = z.infer<typeof pieSchema>;
 export type KaisetsuBars = z.infer<typeof barsSchema>;
+export type KaisetsuTimeline = z.infer<typeof timelineSchema>;
 
 export const citationLabel = (citation: KaisetsuCitation): string =>
   [citation.title, citation.date, citation.page].filter(Boolean).join(" ｜ ");

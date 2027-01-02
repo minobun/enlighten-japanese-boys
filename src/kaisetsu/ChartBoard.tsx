@@ -1,4 +1,4 @@
-import type { KaisetsuChart, KaisetsuPie } from "./schema";
+import type { KaisetsuBars, KaisetsuChart, KaisetsuPie } from "./schema";
 import { fontFamily, kaisetsu as t } from "../theme";
 
 type Point = { x: number; y: number };
@@ -191,6 +191,80 @@ export const PieBoard: React.FC<{ pie: KaisetsuPie }> = ({ pie }) => {
         );
       })}
       {pie.note && <text x={W / 2} y={H - 6} textAnchor="middle" fontSize={20} fill={t.boardMute} fontFamily={fontFamily.jp}>{pie.note}</text>}
+    </svg>
+  );
+};
+
+// 横棒グラフの値の文字。decimals が無ければ、値に書かれた小数の桁数の最大(2桁まで)にそろえる
+export const barDecimals = (bars: KaisetsuBars): number =>
+  bars.decimals ?? Math.min(2, Math.max(0, ...bars.items.flatMap(item => item.values).map(value => (String(value).split(".")[1] ?? "").length)));
+export const formatBarValue = (value: number, decimals: number, suffix = "", signed = false): string =>
+  new Intl.NumberFormat("ja-JP", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, signDisplay: signed ? "exceptZero" : "auto" }).format(value) + suffix;
+
+// 棒の軸はゼロを含める。負の値があるときは左に伸ばす
+export const barsDomain = (bars: KaisetsuBars) => {
+  const values = bars.items.flatMap(item => item.values);
+  const min = Math.min(0, ...values), max = Math.max(0, ...values);
+  return { min, max: max === min ? min + 1 : max };
+};
+
+// 項目を上から並べる横棒グラフ。項目名を左に、値を棒の先に出す。強調した項目は太字と縁どり
+export const BarsBoard: React.FC<{ bars: KaisetsuBars }> = ({ bars }) => {
+  const W = 1100, H = 420;
+  const text = { fontFamily: fontFamily.jp, fill: t.boardInk };
+  const names = bars.series ?? [];
+  const perItem = names.length || 1;
+  const decimals = barDecimals(bars);
+  const label = (value: number) => formatBarValue(value, decimals, bars.valueSuffix, bars.signed);
+  const top = names.length ? 48 : 8, bottom = H - (bars.note ? 34 : 8);
+  const rowHeight = (bottom - top) / bars.items.length;
+  const fontSize = Math.floor(Math.min(34, rowHeight * 0.5));
+  const labelWidth = Math.max(...bars.items.map(item => columns(item.label))) * fontSize + 24;
+  const valueWidth = Math.max(...bars.items.flatMap(item => item.values).map(value => columns(label(value)))) * fontSize * 0.9 + 16;
+  const domain = barsDomain(bars);
+  const left = labelWidth + (domain.min < 0 ? valueWidth : 0), right = W - (domain.max > 0 ? valueWidth : 0);
+  const x = (value: number) => left + (value - domain.min) / (domain.max - domain.min) * (right - left);
+  const zeroX = x(0);
+  const barHeight = Math.min(48, rowHeight * 0.74 / perItem);
+  const valueFont = Math.floor(Math.min(fontSize, barHeight * 0.9 + 6));
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={bars.heading} style={{ width: "100%", flex: "1 1 0", minHeight: 0 }}>
+      <title>{bars.heading}</title>
+      {names.map((name, s) => {
+        const at = labelWidth + s * 280;
+        return (
+          <g key={`legend-${s}`}>
+            <rect x={at} y={12} width={24} height={24} fill={seriesColor(s)} rx={3} />
+            <text x={at + 34} y={32} fontSize={24} {...text}>{name}</text>
+          </g>
+        );
+      })}
+      <line x1={zeroX} x2={zeroX} y1={top} y2={bottom} stroke={t.boardInk} strokeWidth={2} />
+      {bars.items.map((item, i) => {
+        const rowTop = top + rowHeight * i;
+        const groupTop = rowTop + (rowHeight - barHeight * perItem) / 2;
+        const weight = item.highlight ? 700 : 400;
+        return (
+          <g key={i} fontWeight={weight}>
+            <text x={labelWidth - 20} y={rowTop + rowHeight / 2 + fontSize * 0.36} textAnchor="end" fontSize={fontSize} {...text}>{item.label}</text>
+            {item.values.map((value, s) => {
+              const y0 = groupTop + barHeight * s;
+              const end = x(value);
+              const negative = value < 0;
+              return (
+                <g key={s}>
+                  <rect x={Math.min(end, zeroX)} y={y0 + 2} width={Math.abs(end - zeroX)} height={barHeight - 4}
+                    fill={seriesColor(names.length ? s : 0)} rx={3}
+                    stroke={item.highlight ? t.boardInk : "none"} strokeWidth={3} />
+                  <text x={negative ? end - 10 : end + 10} y={y0 + barHeight / 2 + valueFont * 0.36} textAnchor={negative ? "end" : "start"}
+                    fontSize={valueFont} {...text} style={{ fontVariantNumeric: "tabular-nums" }}>{label(value)}</text>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+      {bars.note && <text x={W / 2} y={H - 8} textAnchor="middle" fontSize={20} fill={t.boardMute} fontFamily={fontFamily.jp}>{bars.note}</text>}
     </svg>
   );
 };

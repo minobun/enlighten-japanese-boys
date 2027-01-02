@@ -7,13 +7,13 @@ import { Narration } from "../components/Narration";
 import { FPS } from "../metadata";
 import { color, fontFamily, fontWeight, kaisetsu as t } from "../theme";
 import type { KaisetsuBeatLayout, KaisetsuLayout, KaisetsuProps } from "./metadata";
-import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout, kaisetsuCaptionContinues } from "./metadata";
+import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout, kaisetsuCaptionContinues, sameBoardExceptHighlight } from "./metadata";
 import { buildKaisetsuSeCues } from "./se";
 import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
 import { citationLabel, citationScreenUrl } from "./schema";
 import { MovingIllustration, type BoardClock } from "./MovingIllustration";
-import { BarsBoard, ChartBoard, PieBoard } from "./ChartBoard";
+import { BarsBoard, ChartBoard, PieBoard, revealProgress } from "./ChartBoard";
 
 // 解説フォーマットの描画(docs/spec.md §16)。画面の型は1つだけ:
 // 上に板(題・実話の一言・大きな一言・箇条書き・NGとOK)、下の左右にボケ役と解説役、その間に字幕。
@@ -43,7 +43,8 @@ const boardBox: CSSProperties = {
 };
 
 type TextBoard = Exclude<KaisetsuBoard, { type: "illustration" }>;
-const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean }> = ({ board, compact = false, inner = false }) => {
+// frame は板が出てからのフレーム。表の行とグラフはこれで順に出す(渡さなければ出し終わった形)
+const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean; frame?: number }> = ({ board, compact = false, inner = false, frame }) => {
   const box: CSSProperties = compact
     ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0, padding: "18px 12px" }
     : inner
@@ -54,7 +55,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
         <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
-        <ChartBoard chart={board} />
+        <ChartBoard chart={board} frame={frame} />
       </div>
     );
   }
@@ -62,7 +63,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
         <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
-        <PieBoard pie={board} />
+        <PieBoard pie={board} frame={frame} />
       </div>
     );
   }
@@ -73,7 +74,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
           <div style={{ fontSize: inner ? 34 : 42, textAlign: "left", lineHeight: 1.12 }}>{board.heading}</div>
           {board.unit && <div style={{ color: t.boardMute, fontSize: 22, flexShrink: 0 }}>{board.unit}</div>}
         </div>
-        <BarsBoard bars={board} />
+        <BarsBoard bars={board} frame={frame} />
       </div>
     );
   }
@@ -95,7 +96,8 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
           </thead>
           <tbody>
             {board.rows.map((row, r) => (
-              <tr key={r} style={{ backgroundColor: board.highlightRow === r ? "#D6EBD0" : r % 2 === 0 ? "#FFFFFF" : "#E2E5E8" }}>
+              <tr key={r} style={{ backgroundColor: board.highlightRow === r ? "#D6EBD0" : r % 2 === 0 ? "#FFFFFF" : "#E2E5E8",
+                opacity: revealProgress(frame, r, 0.2, 0.3), transform: `translateY(${(1 - revealProgress(frame, r, 0.2, 0.3)) * 4}px)` }}>
                 {row.map((cell, c) => (
                   <td key={c} style={{ padding: "8px 14px", borderBottom: "1px solid #C9CED3", overflowWrap: "anywhere", textAlign: c === 0 ? "left" : "right", fontVariantNumeric: "tabular-nums" }}>{cell}</td>
                 ))}
@@ -176,7 +178,7 @@ const BoardVisual: React.FC<{ board: KaisetsuBoard; clock: BoardClock; inner?: b
     if (board.type === "illustration") {
       return <BoardText board={{ type: "big", text: board.caption ?? board.illustration.alt, tone: "neutral" }} inner={inner} />;
     }
-    return <BoardText board={board} inner={inner} />;
+    return <BoardText board={board} inner={inner} frame={clock.frame} />;
   }
   const motion = illustration.motion;
   const quadrant = illustration.quadrant;
@@ -405,8 +407,9 @@ const BeatView: React.FC<{
   for (let b = 0; b <= beatIndex; b++) {
     const candidate = chapter.beats[b].board;
     if (candidate) {
+      // 強調する行や項目だけが替わった板は、出し直さずに続けて描く
+      if (b === 0 || !sameBoardExceptHighlight(board, candidate)) boardFrom = b;
       board = candidate;
-      boardFrom = b;
     }
   }
   const boardChanged = boardFrom === beatIndex;

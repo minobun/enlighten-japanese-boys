@@ -7,7 +7,7 @@ import { Narration } from "../components/Narration";
 import { FPS } from "../metadata";
 import { color, fontFamily, fontWeight, kaisetsu as t } from "../theme";
 import type { KaisetsuBeatLayout, KaisetsuLayout, KaisetsuProps } from "./metadata";
-import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout, kaisetsuCaptionContinues, sameBoardExceptHighlight } from "./metadata";
+import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout, kaisetsuCaptionContinues, canMorphBoards, sameBoardExceptHighlight } from "./metadata";
 import { buildKaisetsuSeCues } from "./se";
 import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
@@ -44,7 +44,9 @@ const boardBox: CSSProperties = {
 
 type TextBoard = Exclude<KaisetsuBoard, { type: "illustration" }>;
 // frame は板が出てからのフレーム。表の行とグラフはこれで順に出す(渡さなければ出し終わった形)
-const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean; frame?: number }> = ({ board, compact = false, inner = false, frame }) => {
+// from は前の板。折れ線どうし・横棒どうしなら、そこから形を変えてつなげる(見出しだけフェードで替える)
+const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean; frame?: number; from?: KaisetsuBoard }> = ({ board, compact = false, inner = false, frame, from }) => {
+  const heading = (text: string) => from ? <FadeIn>{text}</FadeIn> : text;
   const box: CSSProperties = compact
     ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0, padding: "18px 12px" }
     : inner
@@ -54,8 +56,9 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
   if (board.type === "chart") {
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
-        <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{board.heading}</div>
-        <ChartBoard chart={board} frame={frame} />
+        <div style={{ ...jp, fontSize: inner ? 34 : 42, flexShrink: 0 }}>{heading(board.heading)}</div>
+        <ChartBoard chart={board} frame={frame} from={from?.type === "chart" ? from : undefined} />
+        {board.note && <div style={{ ...jp, fontSize: 20, color: t.boardMute, flexShrink: 0 }}>{board.note}</div>}
       </div>
     );
   }
@@ -71,10 +74,10 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
     return (
       <div style={{ ...box, padding: inner ? "8px 18px" : "22px 44px", gap: 8 }}>
         <div style={{ ...jp, width: "100%", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16, flexShrink: 0 }}>
-          <div style={{ fontSize: inner ? 34 : 42, textAlign: "left", lineHeight: 1.12 }}>{board.heading}</div>
+          <div style={{ fontSize: inner ? 34 : 42, textAlign: "left", lineHeight: 1.12 }}>{heading(board.heading)}</div>
           {board.unit && <div style={{ color: t.boardMute, fontSize: 22, flexShrink: 0 }}>{board.unit}</div>}
         </div>
-        <BarsBoard bars={board} frame={frame} />
+        <BarsBoard bars={board} frame={frame} from={from?.type === "bars" ? from : undefined} />
       </div>
     );
   }
@@ -165,7 +168,7 @@ const BoardText: React.FC<{ board: TextBoard; compact?: boolean; inner?: boolean
 };
 
 // 絵は板の中に収める。画像なし・指定なしの場合の元の文字レイアウトはそのまま維持。
-const BoardVisual: React.FC<{ board: KaisetsuBoard; clock: BoardClock; inner?: boolean; animate?: boolean }> = ({ board, clock, inner = false, animate = false }) => {
+const BoardVisual: React.FC<{ board: KaisetsuBoard; clock: BoardClock; inner?: boolean; animate?: boolean; from?: KaisetsuBoard }> = ({ board, clock, inner = false, animate = false, from }) => {
   const box: CSSProperties = inner
     ? { ...boardBox, position: "relative", top: 0, left: 0, right: 0, width: "100%", height: "100%", borderRadius: 0 }
     : boardBox;
@@ -178,7 +181,7 @@ const BoardVisual: React.FC<{ board: KaisetsuBoard; clock: BoardClock; inner?: b
     if (board.type === "illustration") {
       return <BoardText board={{ type: "big", text: board.caption ?? board.illustration.alt, tone: "neutral" }} inner={inner} />;
     }
-    return <BoardText board={board} inner={inner} frame={clock.frame} />;
+    return <BoardText board={board} inner={inner} frame={clock.frame} from={from} />;
   }
   const motion = illustration.motion;
   const quadrant = illustration.quadrant;
@@ -237,12 +240,12 @@ const BoardVisual: React.FC<{ board: KaisetsuBoard; clock: BoardClock; inner?: b
 };
 
 // 出典は表示している板と同期し、次の板に変わるまで残る。出典なしの動画は元の描画をそのまま使う。
-const Board: React.FC<{ board: KaisetsuBoard; clock: BoardClock; animate?: boolean }> = ({ board, clock, animate }) => {
-  if (!board.citations?.length) return <BoardVisual clock={clock} board={board} animate={animate} />;
+const Board: React.FC<{ board: KaisetsuBoard; clock: BoardClock; animate?: boolean; from?: KaisetsuBoard }> = ({ board, clock, animate, from }) => {
+  if (!board.citations?.length) return <BoardVisual clock={clock} board={board} animate={animate} from={from} />;
   return (
     <div style={{ ...boardBox, padding: "14px 32px 36px", gap: 8, alignItems: "stretch" }}>
       <div style={{ flex: "1 1 0", minHeight: 0, width: "100%", display: "flex" }}>
-        <BoardVisual clock={clock} board={board} inner animate={animate} />
+        <BoardVisual clock={clock} board={board} inner animate={animate} from={from} />
       </div>
       <div style={{ ...jp, flexShrink: 0, margin: "0 52px", borderTop: "2px solid #C2C6CC", padding: "8px 4px 0", fontSize: 22, lineHeight: 1.24, color: t.boardMute, overflowWrap: "anywhere", textAlign: "left" }}>
         {board.citations.map((citation, i) => (
@@ -404,11 +407,15 @@ const BeatView: React.FC<{
   // 板は直前までで最後に board を持つ区切りのものを出す。章の最初で board が無ければ章名を出す
   let board: KaisetsuBoard = { type: "title", text: chapter.title };
   let boardFrom = 0;
+  let previous: KaisetsuBoard | undefined;
   for (let b = 0; b <= beatIndex; b++) {
     const candidate = chapter.beats[b].board;
     if (candidate) {
       // 強調する行や項目だけが替わった板は、出し直さずに続けて描く
-      if (b === 0 || !sameBoardExceptHighlight(board, candidate)) boardFrom = b;
+      if (b === 0 || !sameBoardExceptHighlight(board, candidate)) {
+        previous = b === 0 ? undefined : board;
+        boardFrom = b;
+      }
       board = candidate;
     }
   }
@@ -417,10 +424,14 @@ const BeatView: React.FC<{
   const origin = beats[boardFrom];
   const clock = { lines: origin.lines, frame: useCurrentFrame() + layout.from - origin.from };
   board = boardAtFrame(board, origin, clock.frame, FPS);
+  // 前の板が折れ線や横棒で、この板もそうなら、消さずに形を変えてつなげる
+  const morphFrom = boardChanged && previous && canMorphBoards(previous, board) ? previous : undefined;
 
   return (
     <>
-      {boardChanged && !board.illustration?.gallery ? (
+      {morphFrom ? (
+        <Board clock={clock} board={board} from={morphFrom} />
+      ) : boardChanged && !board.illustration?.gallery ? (
         <FadeIn style={{ position: "absolute", inset: 0 }}>
           <Board clock={clock} board={board} animate />
         </FadeIn>

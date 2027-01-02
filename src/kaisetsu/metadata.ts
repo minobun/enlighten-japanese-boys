@@ -25,6 +25,12 @@ export const sameBoardExceptHighlight = (a: KaisetsuBoard, b: KaisetsuBoard): bo
   return strip(a) === strip(b);
 };
 
+// 前の板から形を変えてつなげられる組み合わせ(折れ線どうし、棒の本数が同じ横棒どうし)。
+// このときは板をフェードし直さず、同じ名前の線や項目を前の値から次の値へ動かす
+export const canMorphBoards = (a: KaisetsuBoard, b: KaisetsuBoard): boolean =>
+  (a.type === "chart" && b.type === "chart" && a.kind === "line" && b.kind === "line") ||
+  (a.type === "bars" && b.type === "bars" && (a.series?.length ?? 1) === (b.series?.length ?? 1));
+
 // 同じ話者の台詞が続くとき(前の区切りの最後の行も含む)は true。
 // 字幕の枠を台詞ごとにフェードし直すと、同じ人が話し続けているのに枠が跳ねて見えるため、
 // 話者が変わるときだけフェードさせる判定に使う。章の最初の行は必ず false。

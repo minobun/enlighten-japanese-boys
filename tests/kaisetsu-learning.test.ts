@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import raw from "./fixtures/kaisetsu-dummy.json";
 import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuBars, type KaisetsuChart, type KaisetsuPie } from "../src/kaisetsu/schema";
-import { barDecimals, barsDomain, chartDomain, chartLines, clipLine, formatBarValue, pieShares, revealProgress } from "../src/kaisetsu/ChartBoard";
+import { barDecimals, barsDomain, chartAxis, chartDomain, chartLines, clipLine, countUp, formatBarValue, pieShares, revealProgress } from "../src/kaisetsu/ChartBoard";
 import { buildKaisetsuDescription } from "../scripts/kaisetsu";
-import { buildKaisetsuLayout, sameBoardExceptHighlight } from "../src/kaisetsu/metadata";
+import { buildKaisetsuLayout, canMorphBoards, sameBoardExceptHighlight } from "../src/kaisetsu/metadata";
 
 const longUrl = "https://example.com/ir/financial-results/2026/full-report-long-document.pdf#page=5";
 const citation = { title: "架空企業の決算資料（表示テスト）", date: "2026-12-25", page: "p. 5", url: longUrl };
@@ -127,4 +127,47 @@ test("グラフは板が出てから順に描き、強調だけ替わった板�
   assert.ok(!sameBoardExceptHighlight(a, c));
   assert.ok(sameBoardExceptHighlight(d, loadKaisetsu(withBoards([table])).chapters[0].beats[0].board!));
   assert.ok(!sameBoardExceptHighlight({ type: "big", text: "a", tone: "neutral" }, { type: "big", text: "a", tone: "neutral" }));
+});
+
+test("線は1本ずつ描き、数字は数え上げ、印は折れ線の点にだけ付けられる", () => {
+  assert.ok(revealProgress(45, 0, 1.4, 1.0) > revealProgress(45, 1, 1.4, 1.0));
+  assert.equal(countUp(11, 1, v => formatBarValue(v, 1, "％")), "11.0％");
+  assert.equal(countUp(11, 0.5, v => formatBarValue(v, 1, "％")), "5.5％");
+  assert.equal(countUp(725568, 0, v => formatBarValue(v, 0)), "0");
+  const marked = { ...multi, note: "区分を組み替えた年から", marks: [{ series: 1, x: 2022, text: "組替えのあと" }] };
+  assert.equal((loadKaisetsu(withBoards([marked])).chapters[0].beats[0].board as KaisetsuChart).marks?.length, 1);
+  for (const bad of [
+    { ...marked, marks: [{ series: 1, x: 2021, text: "その年はない" }] },
+    { ...marked, marks: [{ series: 5, x: 2022, text: "線がない" }] },
+    { ...chart, marks: [{ x: 1, text: "棒には付けない" }] },
+    { ...marked, marks: [{ series: 0, x: 2021, text: "とても長い説明の文字が入りすぎている" }] },
+  ]) assert.throws(() => loadKaisetsu(withBoards([bad])));
+});
+
+test("縦軸はきりのいい目盛りにし、折れ線だけ yMin から始められる", () => {
+  const rates = { ...multi, series: [
+    { name: "A社", color: 0, points: [{ x: 2021, y: 8.6 }, { x: 2025, y: 11 }] },
+    { name: "B社", color: 1, points: [{ x: 2021, y: 8.9 }, { x: 2025, y: 8.1 }] },
+  ] };
+  assert.deepEqual(chartAxis(loadKaisetsu(withBoards([rates])).chapters[0].beats[0].board as KaisetsuChart).ticks, [0, 5, 10, 15]);
+  const from4 = loadKaisetsu(withBoards([{ ...rates, yMin: 4 }])).chapters[0].beats[0].board as KaisetsuChart;
+  assert.deepEqual(chartAxis(from4).ticks, [4, 6, 8, 10, 12]);
+  for (const bad of [
+    { ...rates, yMin: 9 },
+    { ...chart, yMin: 0.1 },
+    { ...rates, series: [{ ...rates.series[0], color: 9 }, rates.series[1]] },
+    { ...bars, seriesColors: [0, 1] },
+  ]) assert.throws(() => loadKaisetsu(withBoards([bad])));
+});
+test("折れ線どうし・棒の本数が同じ横棒どうしは、前の板から形を変えてつなげる", () => {
+  const [line1, line2, bar1, bar2, paired, tbl] = loadKaisetsu(withBoards([
+    multi, { ...multi, heading: "別の年" }, bars, { ...bars, heading: "別の率" },
+    { ...bars, series: ["前年", "今年"], items: [{ label: "A社", values: [1, 2] }, { label: "B社", values: [3, 4] }] }, table,
+  ])).chapters[0].beats.map(beat => beat.board!);
+  assert.ok(canMorphBoards(line1, line2));
+  assert.ok(canMorphBoards(bar1, bar2));
+  assert.ok(!canMorphBoards(bar1, paired));
+  assert.ok(!canMorphBoards(line1, bar1));
+  assert.ok(!canMorphBoards(tbl, tbl));
+  assert.ok(!canMorphBoards(loadKaisetsu(withBoards([chart])).chapters[0].beats[0].board!, line1));
 });

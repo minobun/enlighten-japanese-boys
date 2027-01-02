@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import raw from "./fixtures/kaisetsu-dummy.json";
-import { activeKaisetsuLine, buildKaisetsuLayout } from "../src/kaisetsu/metadata";
+import { activeKaisetsuLine, buildKaisetsuLayout, kaisetsuCaptionContinues } from "../src/kaisetsu/metadata";
 import { loadKaisetsu } from "../src/kaisetsu/schema";
 import { kaisetsuNarrationLines } from "../src/kaisetsu/narration";
 
@@ -44,4 +44,20 @@ test("per-episode tempo optional; old values stable and zero is accepted", () =>
   assert.equal(faster.durationInFrames, 3 * 33 + 12 + 30);
   assert.equal(buildKaisetsuLayout(loadKaisetsu({ ...sample, lineGapSec: 0, chapterGapSec: 0 }), () => 1, 30).durationInFrames, 120);
   assert.throws(() => loadKaisetsu({ ...sample, lineGapSec: -1 }));
+});
+test("caption panel re-fades only when the speaker changes, across beats but not chapters", () => {
+  const k = loadKaisetsu({
+    ...raw,
+    chapters: [
+      { title: "1", beats: [
+        { lines: [{ who: "zunda", text: "あ" }, { who: "zunda", text: "い" }, { who: "metan", text: "う" }] },
+        { lines: [{ who: "metan", text: "え" }, { who: "zunda", text: "お" }] },
+      ] },
+      { title: "2", beats: [{ lines: [{ who: "zunda", text: "か" }] }] },
+    ],
+  });
+  assert.deepEqual(
+    [[0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 1, 0], [0, 1, 1], [1, 0, 0]].map(([c, b, l]) => kaisetsuCaptionContinues(k, c, b, l)),
+    [false, true, false, true, false, false],
+  );
 });

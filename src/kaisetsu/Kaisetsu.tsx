@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, PropsWithChildren } from "react";
 import { AbsoluteFill, getStaticFiles, Img, interpolate, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { Bgm } from "../components/Bgm";
 import { Se } from "../components/Se";
@@ -7,7 +7,7 @@ import { Narration } from "../components/Narration";
 import { FPS } from "../metadata";
 import { color, fontFamily, fontWeight, kaisetsu as t } from "../theme";
 import type { KaisetsuBeatLayout, KaisetsuLayout, KaisetsuProps } from "./metadata";
-import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout } from "./metadata";
+import { activeKaisetsuLine, boardAtFrame, buildKaisetsuLayout, kaisetsuCaptionContinues } from "./metadata";
 import { buildKaisetsuSeCues } from "./se";
 import { buildCharacterImageLayers } from "./character-layers";
 import type { Kaisetsu as KaisetsuContent, KaisetsuBoard, KaisetsuCastMember } from "./schema";
@@ -333,11 +333,17 @@ const Character: React.FC<{ member: KaisetsuCastMember; dim: boolean; speaking: 
   );
 };
 
-const Caption: React.FC<{ content: KaisetsuContent; beat: KaisetsuContent["chapters"][number]["beats"][number]; layout: KaisetsuBeatLayout }> = ({
+// 話者が変わるときだけ字幕の枠をフェード(§5.4)させる。同じ話者が続くときは枠を出したまま文字だけ替える
+const CaptionPanel: React.FC<PropsWithChildren<{ continues: boolean; style: CSSProperties }>> = ({ continues, style, children }) =>
+  continues ? <div style={style}>{children}</div> : <FadeIn style={style}>{children}</FadeIn>;
+
+const Caption: React.FC<{ content: KaisetsuContent; chapterIndex: number; beatIndex: number; layout: KaisetsuBeatLayout }> = ({
   content,
-  beat,
+  chapterIndex,
+  beatIndex,
   layout,
 }) => {
+  const beat = content.chapters[chapterIndex].beats[beatIndex];
   return (
     <>
       {beat.lines.map((line, i) => {
@@ -350,7 +356,8 @@ const Caption: React.FC<{ content: KaisetsuContent; beat: KaisetsuContent["chapt
           : t.fontSize.caption;
         return (
           <Sequence key={lineLayout.key} from={lineLayout.from} durationInFrames={lineLayout.durationInFrames} layout="none">
-            <FadeIn
+            <CaptionPanel
+              continues={kaisetsuCaptionContinues(content, chapterIndex, beatIndex, i)}
               style={{
                 position: "absolute",
                 zIndex: 2,
@@ -365,7 +372,7 @@ const Caption: React.FC<{ content: KaisetsuContent; beat: KaisetsuContent["chapt
             >
               <div style={{ ...jp, fontSize: t.fontSize.speaker, color: member ? t.cast[member.color] : color.mute }}>{member?.name ?? line.who}</div>
               <div style={{ ...jp, fontSize: captionSize, color: color.paper, lineHeight: 1.4, lineBreak: "strict" }}>{line.text}</div>
-            </FadeIn>
+            </CaptionPanel>
           </Sequence>
         );
       })}
@@ -381,7 +388,6 @@ const BeatView: React.FC<{
 }> = ({ content, chapterIndex, beatIndex, beats }) => {
   const layout = beats[beatIndex];
   const chapter = content.chapters[chapterIndex];
-  const beat = chapter.beats[beatIndex];
   // 板は直前までで最後に board を持つ区切りのものを出す。章の最初で board が無ければ章名を出す
   let board: KaisetsuBoard = { type: "title", text: chapter.title };
   let boardFrom = 0;
@@ -407,7 +413,7 @@ const BeatView: React.FC<{
       ) : (
         <Board clock={clock} board={board} />
       )}
-      <Caption content={content} beat={beat} layout={layout} />
+      <Caption content={content} chapterIndex={chapterIndex} beatIndex={beatIndex} layout={layout} />
       <Narration id={content.id} lines={layout.lines} />
     </>
   );

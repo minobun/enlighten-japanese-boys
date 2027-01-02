@@ -16,6 +16,17 @@ export type KaisetsuBeatLayout = { from: number; durationInFrames: number; lines
 export type KaisetsuChapterLayout = { from: number; durationInFrames: number; beats: KaisetsuBeatLayout[] };
 export type KaisetsuLayout = { durationInFrames: number; chapters: KaisetsuChapterLayout[] };
 
+// 同じ話者の台詞が続くとき(前の区切りの最後の行も含む)は true。
+// 字幕の枠を台詞ごとにフェードし直すと、同じ人が話し続けているのに枠が跳ねて見えるため、
+// 話者が変わるときだけフェードさせる判定に使う。章の最初の行は必ず false。
+export const kaisetsuCaptionContinues = (k: Kaisetsu, c: number, b: number, l: number): boolean => {
+  const beats = k.chapters[c].beats;
+  const line = beats[b].lines[l];
+  const prevBeat = b > 0 ? beats[b - 1].lines : [];
+  const prev = l > 0 ? beats[b].lines[l - 1] : prevBeat[prevBeat.length - 1];
+  return prev !== undefined && prev.who === line.who;
+};
+
 // from は、行は区切りの先頭から、区切りは章の先頭から、章は動画の先頭からの相対フレーム
 export const buildKaisetsuLayout = (k: Kaisetsu, secondsOf: (key: string) => number, fps: number): KaisetsuLayout => {
   let chapterFrom = 0;

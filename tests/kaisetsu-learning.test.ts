@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import raw from "./fixtures/kaisetsu-dummy.json";
 import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuBars, type KaisetsuChart, type KaisetsuPie } from "../src/kaisetsu/schema";
-import { barDecimals, barsDomain, chartDomain, chartLines, formatBarValue, pieShares } from "../src/kaisetsu/ChartBoard";
+import { barDecimals, barsDomain, chartDomain, chartLines, clipLine, formatBarValue, pieShares, revealProgress } from "../src/kaisetsu/ChartBoard";
 import { buildKaisetsuDescription } from "../scripts/kaisetsu";
-import { buildKaisetsuLayout } from "../src/kaisetsu/metadata";
+import { buildKaisetsuLayout, sameBoardExceptHighlight } from "../src/kaisetsu/metadata";
 
 const longUrl = "https://example.com/ir/financial-results/2026/full-report-long-document.pdf#page=5";
 const citation = { title: "架空企業の決算資料（表示テスト）", date: "2026-12-25", page: "p. 5", url: longUrl };
@@ -112,4 +112,19 @@ test("横棒グラフは項目名で並べ、値は桁をそろえて出す", ()
     { ...bars, items: [{ label: "とても長い項目の名前がここに入る", values: [1] }, { label: "B社", values: [3] }] },
     { ...bars, illustration: { file: "a.png", alt: "a" } },
   ]) assert.throws(() => loadKaisetsu(withBoards([bad])));
+});
+
+test("グラフは板が出てから順に描き、強調だけ替わった板は描き直さない", () => {
+  assert.equal(revealProgress(undefined, 3), 1);
+  assert.equal(revealProgress(0, 0), 0);
+  assert.equal(revealProgress(10_000, 5), 1);
+  assert.ok(revealProgress(30, 0) > revealProgress(30, 1));
+  assert.deepEqual(clipLine([{ x: 0, y: 0 }, { x: 2, y: 2 }, { x: 4, y: 0 }], 3), [{ x: 0, y: 0 }, { x: 2, y: 2 }, { x: 3, y: 1 }]);
+  assert.deepEqual(clipLine([{ x: 0, y: 5 }, { x: 2, y: 2 }], 2), [{ x: 0, y: 5 }, { x: 2, y: 2 }]);
+  const moved = { ...bars, items: bars.items.map((item, i) => ({ ...item, highlight: i === 1 })) };
+  const [a, b, c, d] = loadKaisetsu(withBoards([bars, moved, { ...bars, heading: "別の板" }, { ...table, highlightRow: 0 }])).chapters[0].beats.map(beat => beat.board!);
+  assert.ok(sameBoardExceptHighlight(a, b));
+  assert.ok(!sameBoardExceptHighlight(a, c));
+  assert.ok(sameBoardExceptHighlight(d, loadKaisetsu(withBoards([table])).chapters[0].beats[0].board!));
+  assert.ok(!sameBoardExceptHighlight({ type: "big", text: "a", tone: "neutral" }, { type: "big", text: "a", tone: "neutral" }));
 });

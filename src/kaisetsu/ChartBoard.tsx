@@ -1,5 +1,35 @@
 import type { KaisetsuBars, KaisetsuChart, KaisetsuPie } from "./schema";
 import { fontFamily, kaisetsu as t } from "../theme";
+import { FPS } from "../metadata";
+
+// 板が出てから、グラフの要素を順に描く(docs/spec.md §16.7)。frame は板が出てからのフレーム。
+// frame を渡さないときは描き終わった形(サムネイルや静止画)。
+const REVEAL_START_SEC = 0.2; // 板のフェードが済んでから
+export const REVEAL_STAGGER_SEC = 0.35; // 次の要素が動き出すまで
+const REVEAL_DURATION_SEC = 0.5; // 1つの要素が伸びきるまで
+const LINE_DURATION_SEC = 1.4; // 折れ線を左から右まで描くまで
+const smooth = (x: number) => x * x * (3 - 2 * x);
+export const revealProgress = (frame: number | undefined, index: number, durationSec = REVEAL_DURATION_SEC, staggerSec = REVEAL_STAGGER_SEC): number => {
+  if (frame === undefined) return 1;
+  const start = (REVEAL_START_SEC + index * staggerSec) * FPS;
+  return smooth(Math.max(0, Math.min(1, (frame - start) / (durationSec * FPS))));
+};
+// 棒や線が描き終わる少し前から、値の文字をフェードで出す(文字の動きはフェード + 4px)
+const textReveal = (progress: number) => Math.max(0, Math.min(1, (progress - 0.6) / 0.4));
+const textStyle = (progress: number) => ({ opacity: textReveal(progress), transform: `translateY(${(1 - textReveal(progress)) * 4}px)` });
+
+// 折れ線を x の左から limit まで切り出す(途中は直線で補う)
+export const clipLine = <P extends { x: number; y: number }>(points: P[], limit: number): { x: number; y: number }[] => {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    if (point.x <= limit) { out.push(point); continue; }
+    const prev = points[i - 1];
+    if (prev) out.push({ x: limit, y: prev.y + (point.y - prev.y) * (limit - prev.x) / (point.x - prev.x) });
+    break;
+  }
+  return out;
+};
 
 type Point = { x: number; y: number };
 // 1本のグラフは points、複数の折れ線は series。描くときはどちらも系列の配列として扱う
@@ -48,7 +78,7 @@ export const spreadLabels = <T extends { y: number }>(labels: T[], gap: number):
   return labels.map(label => ({ ...label, y: moved.get(label) ?? label.y }));
 };
 
-export const ChartBoard: React.FC<{ chart: KaisetsuChart }> = ({ chart }) => {
+export const ChartBoard: React.FC<{ chart: KaisetsuChart; frame?: number }> = ({ chart, frame }) => {
   const domain = chartDomain(chart);
   const lines = chartLines(chart);
   const multi = lines.length > 1;
@@ -74,6 +104,8 @@ export const ChartBoard: React.FC<{ chart: KaisetsuChart }> = ({ chart }) => {
     return { fontSize, x };
   })();
   // 線の右端の値。近い値どうしが重ならないよう、上から順に最低 24 ずつ離す
+  const lineProgress = revealProgress(frame, 0, LINE_DURATION_SEC);
+  const lineLimit = domain.xMin + (domain.xMax - domain.xMin) * lineProgress;
   const endLabels = spreadLabels(lines.map((line, i) => {
     const last = line.points[line.points.length - 1];
     return { i, x: x(last.x), y: y(last.y), text: formatTick(last.y) };
@@ -89,21 +121,23 @@ export const ChartBoard: React.FC<{ chart: KaisetsuChart }> = ({ chart }) => {
       ))}
       <line x1={left} x2={right} y1={zeroY} y2={zeroY} stroke={t.boardInk} strokeWidth={2} />
       <line x1={left} x2={left} y1={top} y2={bottom} stroke={t.boardInk} strokeWidth={2} />
-      {chart.kind === "bar" ? single.map((point, i) => (
-        <rect key={i} x={x(point.x) - barWidth / 2} y={Math.min(y(point.y), zeroY)} width={barWidth}
-          height={Math.abs(y(point.y) - zeroY)} fill={seriesColor(0)} rx={3} />
-      )) : lines.map((line, i) => (
+      {chart.kind === "bar" ? single.map((point, i) => {
+        const grow = revealProgress(frame, i, REVEAL_DURATION_SEC, Math.min(REVEAL_STAGGER_SEC, 1.6 / single.length));
+        const top = zeroY + (y(point.y) - zeroY) * grow;
+        return <rect key={i} x={x(point.x) - barWidth / 2} y={Math.min(top, zeroY)} width={barWidth}
+          height={Math.abs(top - zeroY)} fill={seriesColor(0)} rx={3} />;
+      }) : lines.map((line, i) => (
         <g key={i}>
-          <polyline points={line.points.map(point => `${x(point.x)},${y(point.y)}`).join(" ")}
+          <polyline points={clipLine(line.points, lineLimit).map(point => `${x(point.x)},${y(point.y)}`).join(" ")}
             fill="none" stroke={seriesColor(i)} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round"
             strokeDasharray={line.dashed ? "14 10" : undefined} />
-          {multi && line.points.map((point, j) => (
+          {multi && line.points.filter(point => point.x <= lineLimit).map((point, j) => (
             <circle key={j} cx={x(point.x)} cy={y(point.y)} r={6} fill={seriesColor(i)} />
           ))}
         </g>
       ))}
       {multi && endLabels.map(label => (
-        <text key={`end-${label.i}`} x={label.x + 12} y={label.y + 7} {...axisText} fill={seriesColor(label.i)} fontWeight={700}>{label.text}</text>
+        <text key={`end-${label.i}`} x={label.x + 12} y={label.y + 7} {...axisText} fill={seriesColor(label.i)} fontWeight={700} style={textStyle(lineProgress)}>{label.text}</text>
       ))}
       {multi && lines.map((line, i) => {
         const at = legend.x[i];
@@ -143,7 +177,7 @@ const arcPath = (cx: number, cy: number, r1: number, r0: number, a0: number, a1:
 
 // 円(ドーナツ)を横に並べる。円が1つなら右に、2〜3個なら円の下に、区切りの名前と割合を出す。
 // 強調した区切りは太字と縁どり。文字は区切りの多さと名前の長さに合わせて縮める
-export const PieBoard: React.FC<{ pie: KaisetsuPie }> = ({ pie }) => {
+export const PieBoard: React.FC<{ pie: KaisetsuPie; frame?: number }> = ({ pie, frame }) => {
   const W = 1100, H = 420;
   const groupWidth = W / pie.groups.length;
   const side = pie.groups.length === 1;
@@ -171,14 +205,16 @@ export const PieBoard: React.FC<{ pie: KaisetsuPie }> = ({ pie }) => {
             {group.slices.map((slice, i) => {
               const a0 = acc / 100 * 2 * Math.PI;
               acc += shares[i];
-              const a1 = acc / 100 * 2 * Math.PI;
+              const sweep = revealProgress(frame, g + i * pie.groups.length, 0.4, 0.22 / pie.groups.length);
+              const a1 = a0 + (acc / 100 * 2 * Math.PI - a0) * sweep;
+              if (sweep <= 0) return null;
               return <path key={i} d={arcPath(cx, cy, r1, r0, a0, Math.max(a0, a1 - 0.012))} fill={seriesColor(i)}
                 stroke={slice.highlight ? t.boardInk : t.chart.sliceGap} strokeWidth={slice.highlight ? 3 : 1} />;
             })}
             {group.slices.map((slice, i) => {
               const baseline = legendTop + rowHeight * i + (rowHeight + fontSize) / 2 - 3;
               return (
-                <g key={`l${i}`} fontWeight={slice.highlight ? 700 : 400}>
+                <g key={`l${i}`} fontWeight={slice.highlight ? 700 : 400} style={textStyle(revealProgress(frame, g + i * pie.groups.length, 0.4, 0.22 / pie.groups.length))}>
                   <rect x={legendLeft} y={baseline - fontSize * 0.8} width={fontSize * 0.8} height={fontSize * 0.8} fill={seriesColor(i)}
                     stroke={slice.highlight ? t.boardInk : "none"} strokeWidth={2} />
                   <text x={legendLeft + fontSize * 0.8 + 10} y={baseline} fontSize={fontSize} {...text}>{slice.label}</text>
@@ -209,7 +245,7 @@ export const barsDomain = (bars: KaisetsuBars) => {
 };
 
 // 項目を上から並べる横棒グラフ。項目名を左に、値を棒の先に出す。強調した項目は太字と縁どり
-export const BarsBoard: React.FC<{ bars: KaisetsuBars }> = ({ bars }) => {
+export const BarsBoard: React.FC<{ bars: KaisetsuBars; frame?: number }> = ({ bars, frame }) => {
   const W = 1100, H = 420;
   const text = { fontFamily: fontFamily.jp, fill: t.boardInk };
   const names = bars.series ?? [];
@@ -244,12 +280,14 @@ export const BarsBoard: React.FC<{ bars: KaisetsuBars }> = ({ bars }) => {
         const rowTop = top + rowHeight * i;
         const groupTop = rowTop + (rowHeight - barHeight * perItem) / 2;
         const weight = item.highlight ? 700 : 400;
+        // 上の項目から順に、棒を0から伸ばす
+        const grow = revealProgress(frame, i);
         return (
           <g key={i} fontWeight={weight}>
             <text x={labelWidth - 20} y={rowTop + rowHeight / 2 + fontSize * 0.36} textAnchor="end" fontSize={fontSize} {...text}>{item.label}</text>
             {item.values.map((value, s) => {
               const y0 = groupTop + barHeight * s;
-              const end = x(value);
+              const end = zeroX + (x(value) - zeroX) * grow;
               const negative = value < 0;
               return (
                 <g key={s}>
@@ -257,7 +295,7 @@ export const BarsBoard: React.FC<{ bars: KaisetsuBars }> = ({ bars }) => {
                     fill={seriesColor(names.length ? s : 0)} rx={3}
                     stroke={item.highlight ? t.boardInk : "none"} strokeWidth={3} />
                   <text x={negative ? end - 10 : end + 10} y={y0 + barHeight / 2 + valueFont * 0.36} textAnchor={negative ? "end" : "start"}
-                    fontSize={valueFont} {...text} style={{ fontVariantNumeric: "tabular-nums" }}>{label(value)}</text>
+                    fontSize={valueFont} {...text} style={{ fontVariantNumeric: "tabular-nums", ...textStyle(grow) }}>{label(value)}</text>
                 </g>
               );
             })}

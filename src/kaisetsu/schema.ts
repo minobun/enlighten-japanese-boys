@@ -275,6 +275,7 @@ export const kaisetsuSchema = z
     fitLongCaptions: z.boolean().optional(),
     lineGapSec: z.number().min(0).max(1).optional(),
     chapterGapSec: z.number().min(0).max(3).optional(),
+    minBoardHoldSec: z.number().min(0).max(10).optional(), // 板が出そろってから次の板へ移るまでの最低秒数。無指定なら待たない
     descriptionNotes: z.array(z.string()).optional(), // 製品情報等、章・出典とは別に概要欄へ出す
     references: z.array(z.string()).optional(), // 台詞で触れた研究や調査(概要欄の「参考」に出す)
     hashtags: z.array(z.string().regex(/^#[^\s#]+$/u)).max(8).optional(), // 未指定なら従来の恋愛向けハッシュタグ

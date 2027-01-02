@@ -210,3 +210,29 @@ test("同じ行の年表を続けると形を変えてつなぎ、強調だけ�
   assert.ok(sameTimelineEvent(timeline.events[0], timeline.events[0], l => ["A社", "B社"][l], l => ["A社", "B社"][l]));
   assert.ok(!sameTimelineEvent(timeline.events[0], timeline.events[0], l => ["A社", "B社"][l], l => ["C社", "B社"][l]));
 });
+
+test("minBoardHoldSec を書いた回は、板が出そろってからその秒数は次の板へ移らない", () => {
+  const bars = (heading: string, values: number[]) => ({ type: "bars", heading, items: values.map((value, i) => ({ label: `社${i}`, value })) });
+  const script = {
+    ...raw,
+    chapters: [{ title: "学習", beats: [
+      { board: bars("会社全体", [11, 8, 7.5]), lines: [{ who: "zunda", text: "短い" }] },
+      { board: bars("区分", [9.9, 12.3, 10.6]), lines: [{ who: "metan", text: "a" }, { who: "zunda", text: "b" }, { who: "metan", text: "c" }] },
+      { board: table, lines: [{ who: "metan", text: "x" }] },
+      { board: { ...table, highlightRow: 0 }, lines: [{ who: "metan", text: "y" }] },
+    ] }],
+  };
+  const frames = (hold?: number) => buildKaisetsuLayout(loadKaisetsu({ ...script, minBoardHoldSec: hold }), () => 1, 30).chapters[0].beats;
+  // 無指定なら、これまでどおり台詞の長さだけ
+  assert.deepEqual(frames().map(b => b.durationInFrames), [38, 114, 38, 38]);
+  const held = frames(3);
+  // 横棒3本が伸びきる1.4秒＋3秒＝132フレーム。足りない分は、その板の最後の台詞のあとに無音で待つ
+  assert.equal(held[0].durationInFrames, 132);
+  assert.equal(held[0].lines[0].from, 0);
+  // 形を変えてつなぐ板は、変わり終わってから3秒(1.14秒＋3秒)
+  assert.equal(held[1].durationInFrames, 125);
+  // 強調だけ替わる区切りは同じ板として数え、最後の区切りで待つ(表2行 0.7秒＋3秒)
+  assert.equal(held[2].durationInFrames, 38);
+  assert.equal(held[2].durationInFrames + held[3].durationInFrames, 111);
+  assert.throws(() => loadKaisetsu({ ...script, minBoardHoldSec: -1 }));
+});

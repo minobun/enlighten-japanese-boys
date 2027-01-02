@@ -43,8 +43,57 @@ export const kaisetsuCaptionContinues = (k: Kaisetsu, c: number, b: number, l: n
   return prev !== undefined && prev.who === line.who;
 };
 
+// 板が出そろうまでのおおよその秒数。ChartBoard・TimelineBoard・表の出し方に合わせた上限の見積もり。
+// 前の板から形を変えてつなぐときは、形が変わり終わるまで
+const SETTLE_START_SEC = 0.2; // 板のフェードが済んでから
+export const boardSettleSec = (board: KaisetsuBoard, previous?: KaisetsuBoard): number => {
+  if (previous && canMorphBoards(previous, board)) {
+    const items = board.type === "bars" ? board.items.length : 1;
+    return SETTLE_START_SEC + Math.max(0.9, 0.7 + 0.12 * (items - 1));
+  }
+  switch (board.type) {
+    case "chart": {
+      if (board.kind === "line") return SETTLE_START_SEC + 1.4 + 1.0 * ((board.series?.length ?? 1) - 1);
+      const n = board.points?.length ?? board.series?.[0]?.points.length ?? 1;
+      return SETTLE_START_SEC + 0.5 + Math.min(0.35, 1.6 / n) * (n - 1);
+    }
+    case "bars": return SETTLE_START_SEC + 0.5 + 0.35 * (board.items.length - 1);
+    case "pie": return SETTLE_START_SEC + 0.4 + 0.22 * Math.max(...board.groups.map(g => g.slices.length));
+    case "table": return SETTLE_START_SEC + 0.2 + 0.3 * (board.rows.length - 1);
+    case "timeline": return SETTLE_START_SEC + 0.5 + 0.5 * (board.events.length - 1);
+    default: return SETTLE_START_SEC + 0.5;
+  }
+};
+
 // from は、行は区切りの先頭から、区切りは章の先頭から、章は動画の先頭からの相対フレーム
+// minBoardHoldSec を指定した回では、板が出そろってからその秒数は次の板へ移らない。
+// 台詞が先に終わるときは、その板の最後の台詞のあとに無音を足して待つ(強調だけ替わる区切りは同じ板として数える)
 export const buildKaisetsuLayout = (k: Kaisetsu, secondsOf: (key: string) => number, fps: number): KaisetsuLayout => {
+  const gap = k.lineGapSec ?? KAISETSU_LINE_GAP_SEC;
+  const frames = k.chapters.map((chapter, c) => chapter.beats.map((beat, b) =>
+    beat.lines.map((_, l) => Math.ceil((secondsOf(kaisetsuLineKey(c, b, l)) + gap) * fps))));
+  if (k.minBoardHoldSec) {
+    const hold = k.minBoardHoldSec;
+    k.chapters.forEach((chapter, c) => {
+      // Kaisetsu.tsx と同じく、章ごとに「板が替わる区切り」を探す。章の最初に board が無い間は章名の板なので数えない
+      const starts: { beat: number; board: KaisetsuBoard; previous?: KaisetsuBoard }[] = [];
+      let shown: KaisetsuBoard | undefined;
+      chapter.beats.forEach((beat, b) => {
+        const candidate = beat.board;
+        if (!candidate) return;
+        if (!shown || !sameBoardExceptHighlight(shown, candidate)) starts.push({ beat: b, board: candidate, previous: b === 0 ? undefined : shown });
+        shown = candidate;
+      });
+      starts.forEach((start, i) => {
+        const end = i + 1 < starts.length ? starts[i + 1].beat : chapter.beats.length;
+        const spanFrames = frames[c].slice(start.beat, end).flat().reduce((a, f) => a + f, 0);
+        const need = Math.ceil((boardSettleSec(start.board, start.previous) + hold) * fps);
+        if (spanFrames >= need) return;
+        const last = frames[c][end - 1];
+        last[last.length - 1] += need - spanFrames;
+      });
+    });
+  }
   let chapterFrom = 0;
   const chapters = k.chapters.map((chapter, c) => {
     let beatFrom = 0;
@@ -52,7 +101,7 @@ export const buildKaisetsuLayout = (k: Kaisetsu, secondsOf: (key: string) => num
       let lineFrom = 0;
       const lines = beat.lines.map((_, l) => {
         const key = kaisetsuLineKey(c, b, l);
-        const durationInFrames = Math.ceil((secondsOf(key) + (k.lineGapSec ?? KAISETSU_LINE_GAP_SEC)) * fps);
+        const durationInFrames = frames[c][b][l];
         const layout = { key, from: lineFrom, durationInFrames };
         lineFrom += durationInFrames;
         return layout;

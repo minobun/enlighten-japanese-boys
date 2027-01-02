@@ -3,7 +3,7 @@ import { test } from "node:test";
 import raw from "./fixtures/kaisetsu-dummy.json";
 import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuBars, type KaisetsuChart, type KaisetsuPie, type KaisetsuTimeline } from "../src/kaisetsu/schema";
 import { layoutTimeline, sameTimelineEvent, timelineLabel, timelineRange, timelineTicks } from "../src/kaisetsu/timeline";
-import { barDecimals, barsDomain, chartAxis, chartDomain, chartLines, clipLine, countUp, formatBarValue, pieShares, revealProgress } from "../src/kaisetsu/ChartBoard";
+import { barDecimals, barsDomain, chartAxis, chartDomain, fitFont, chartLines, clipLine, countUp, formatBarValue, pieShares, revealProgress } from "../src/kaisetsu/ChartBoard";
 import { buildKaisetsuDescription } from "../scripts/kaisetsu";
 import { buildKaisetsuLayout, canMorphBoards, sameBoardExceptHighlight } from "../src/kaisetsu/metadata";
 
@@ -171,6 +171,12 @@ test("折れ線どうし・棒の本数が同じ横棒どうしは、前の板�
   assert.ok(!canMorphBoards(line1, bar1));
   assert.ok(!canMorphBoards(tbl, tbl));
   assert.ok(!canMorphBoards(loadKaisetsu(withBoards([chart])).chapters[0].beats[0].board!, line1));
+});
+
+test("見出しや注は改行させず、1行に収まる大きさにする", () => {
+  assert.equal(fitFont("短い見出し", 42, 1232), 42);
+  assert.equal(fitFont("あ".repeat(36), 42, 1232), 34);
+  assert.equal(fitFont("ABCDEFGHIJ", 30, 120), 20);
 });
 
 const timeline = { type: "timeline", heading: "3社の出発点", lanes: [{ label: "A社", color: 0 }, { label: "B社", color: 1 }], events: [

@@ -95,11 +95,15 @@ export const spreadLabels = <T extends { y: number }>(labels: T[], gap: number):
 // 折れ線で yMin を書いたときは、0ではなくそこから始める(板の注に書くこと)
 export const chartAxis = (chart: KaisetsuChart) => {
   const domain = chartDomain(chart);
-  const lo0 = chart.kind === "line" && chart.yMin !== undefined ? chart.yMin : domain.yMin;
-  const raw = Math.max((domain.yMax - lo0) / 4, 1e-9);
+  const fixed = chart.kind === "line" && chart.yMin !== undefined;
+  const lo0 = fixed ? chart.yMin! : domain.yMin;
+  // yMin を書いたときは、その値がちょうど目盛りになる刻み(目盛りは4〜6本)を選び、軸をそこから始める
+  const raw = Math.max((domain.yMax - lo0) / (fixed ? 6 : 4), 1e-9);
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(v => v >= raw * (1 - 1e-9)) ?? 10 * mag;
-  const lo = Math.floor(lo0 / step + 1e-9) * step;
+  const candidates = [1, 2, 2.5, 5, 10, 20, 25, 50].map(k => k * mag).filter(v => v >= raw * (1 - 1e-9));
+  const divides = (v: number) => Math.abs(lo0 / v - Math.round(lo0 / v)) < 1e-9;
+  const step = (fixed ? candidates.find(divides) : undefined) ?? candidates[0];
+  const lo = fixed && divides(step) ? lo0 : Math.floor(lo0 / step + 1e-9) * step;
   const hi = Math.max(lo + step, Math.ceil(domain.yMax / step - 1e-9) * step);
   const ticks: number[] = [];
   for (let v = lo; v <= hi + step * 1e-6; v += step) ticks.push(Number(v.toPrecision(12)));

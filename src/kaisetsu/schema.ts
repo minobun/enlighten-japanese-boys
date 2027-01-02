@@ -141,6 +141,26 @@ const chartSchema = z.object({
   ...citationFields,
 });
 
+// 項目(会社名など)ごとの横棒グラフ。items を上から並べ、series を書くと1項目に2〜3本の棒を並べる。
+// 値は棒の先に数字で出す(decimals 桁、valueSuffix を後ろに付ける。signed で増減の+を付ける)
+const barsSchema = z.object({
+  type: z.literal("bars"),
+  heading: z.string().min(1).max(36),
+  unit: z.string().min(1).max(24).optional(),
+  note: z.string().min(1).max(60).optional(), // 板の下に小さく出す一言(計算の仕方など)
+  valueSuffix: z.string().min(1).max(6).optional(),
+  decimals: z.number().int().min(0).max(2).optional(),
+  signed: z.boolean().optional(),
+  series: z.array(z.string().min(1).max(16)).min(2).max(3).optional(), // 凡例に出す名前
+  items: z.array(z.object({
+    label: z.string().min(1).max(14),
+    values: z.array(z.number().min(-1e12).max(1e12)).min(1).max(3),
+    highlight: z.boolean().optional(),
+  })).min(2).max(6),
+  illustration: z.never().optional(),
+  ...citationFields,
+});
+
 // 円グラフ(ドーナツ)。groups は横に並べる円(1〜3個)。割合は value から計算して表示する
 const pieSchema = z.object({
   type: z.literal("pie"),
@@ -182,6 +202,7 @@ const boardSchema = z.discriminatedUnion("type", [
   tableSchema,
   chartSchema,
   pieSchema,
+  barsSchema,
 ]);
 
 const beatSchema = z.object({
@@ -307,6 +328,15 @@ export const kaisetsuSchema = z
             }
           }
         }
+        if (beat.board?.type === "bars") {
+          const bars = beat.board;
+          const count = bars.series?.length ?? 1;
+          bars.items.forEach((item, i) => {
+            if (item.values.length !== count) {
+              ctx.addIssue({ code: "custom", path: ["chapters", c, "beats", b, "board", "items", i, "values"], message: "棒の数は series の数(無ければ1本)にそろえるのだ" });
+            }
+          });
+        }
         beat.lines.forEach((line, l) => {
           if (!k.cast[line.who]) {
             ctx.addIssue({
@@ -326,6 +356,7 @@ export type KaisetsuCastMember = z.infer<typeof castMemberSchema>;
 export type KaisetsuCitation = z.infer<typeof citationSchema>;
 export type KaisetsuChart = z.infer<typeof chartSchema>;
 export type KaisetsuPie = z.infer<typeof pieSchema>;
+export type KaisetsuBars = z.infer<typeof barsSchema>;
 
 export const citationLabel = (citation: KaisetsuCitation): string =>
   [citation.title, citation.date, citation.page].filter(Boolean).join(" ｜ ");

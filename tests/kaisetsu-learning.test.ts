@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import raw from "./fixtures/kaisetsu-dummy.json";
-import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuChart, type KaisetsuPie } from "../src/kaisetsu/schema";
-import { chartDomain, chartLines, pieShares } from "../src/kaisetsu/ChartBoard";
+import { loadKaisetsu, kaisetsuCitationReferences, citationScreenUrl, type KaisetsuBars, type KaisetsuChart, type KaisetsuPie } from "../src/kaisetsu/schema";
+import { barDecimals, barsDomain, chartDomain, chartLines, formatBarValue, pieShares } from "../src/kaisetsu/ChartBoard";
 import { buildKaisetsuDescription } from "../scripts/kaisetsu";
 import { buildKaisetsuLayout } from "../src/kaisetsu/metadata";
 
@@ -89,5 +89,27 @@ test("複数の折れ線は系列ごとに x を昇順にし、軸は全系列�
     { ...multi, series: undefined },
     { ...multi, series: [multi.series[0]] },
     { ...multi, series: [multi.series[0], { name: "C社", points: [{ x: 2025, y: 1 }, { x: 2021, y: 2 }] }] },
+  ]) assert.throws(() => loadKaisetsu(withBoards([bad])));
+});
+
+const bars = { type: "bars", heading: "営業利益率", valueSuffix: "％", decimals: 1, items: [
+  { label: "A社", values: [11], highlight: true }, { label: "B社", values: [8.1] }, { label: "C社", values: [7.5] },
+] };
+test("横棒グラフは項目名で並べ、値は桁をそろえて出す", () => {
+  const board = loadKaisetsu(withBoards([bars])).chapters[0].beats[0].board as KaisetsuBars;
+  assert.equal(board.items.length, 3);
+  assert.equal(formatBarValue(11, barDecimals(board), board.valueSuffix), "11.0％");
+  assert.equal(formatBarValue(-18.1, 1, "％", true), "-18.1％");
+  assert.equal(formatBarValue(8.9, 1, "％", true), "+8.9％");
+  assert.equal(formatBarValue(725568, 0), "725,568");
+  assert.deepEqual(barsDomain({ ...board, items: [{ label: "A", values: [-3] }, { label: "B", values: [5] }] }), { min: -3, max: 5 });
+  const paired = { ...bars, series: ["2025年度", "2026年度計画"], items: [{ label: "A社", values: [748, 765] }, { label: "B社", values: [189, 216] }] };
+  assert.equal(barDecimals(loadKaisetsu(withBoards([{ ...paired, decimals: undefined }])).chapters[0].beats[0].board as KaisetsuBars), 0);
+  for (const bad of [
+    { ...bars, items: [bars.items[0]] },
+    { ...paired, items: [{ label: "A社", values: [748] }, { label: "B社", values: [189, 216] }] },
+    { ...bars, items: [{ label: "A社", values: [1, 2] }, { label: "B社", values: [3, 4] }] },
+    { ...bars, items: [{ label: "とても長い項目の名前がここに入る", values: [1] }, { label: "B社", values: [3] }] },
+    { ...bars, illustration: { file: "a.png", alt: "a" } },
   ]) assert.throws(() => loadKaisetsu(withBoards([bad])));
 });
